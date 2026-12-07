@@ -1,0 +1,1190 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Drohnen-Pilot</title>
+<style>
+/* Layout: Kopfzeile + Spielfeld (Karopapier-Canvas) links, Einsatzbefehl-Panel rechts; auf dem Handy untereinander */
+:root{
+  --bg:#0d1626; --bg2:#142138; --panel:#182844; --line:#2a3d5f; --fg:#e9eff9; --mut:#9db0cc;
+  --acc:#ffb020; --acc-fg:#1b1200; --ok:#3ddc97; --bad:#ff6b6b; --info:#6cb4ff;
+  --x1:#d9480f; --x2:#2b8a3e; --x3:#1c7ed6;
+  --paper:#fbfaf3; --grid:#d3e2f1; --grid2:#b4cde6; --ink:#1d2a3d;
+  --font:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:auto}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--font);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 32px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 0;max-width:1180px;margin:0 auto}
+.brand{font-weight:800;font-size:1.25rem;letter-spacing:.01em}
+.brand small{display:block;font-weight:500;font-size:.75rem;color:var(--mut);letter-spacing:.06em;text-transform:uppercase}
+.top nav{display:flex;gap:8px;flex-wrap:wrap}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:.9rem}
+.chip:hover{border-color:var(--acc)}
+main{max-width:1180px;margin:0 auto}
+h1,h2,h3{margin:0;text-wrap:balance;line-height:1.2}
+.btn{background:var(--acc);color:var(--acc-fg);border:0;border-radius:8px;padding:9px 16px;font-weight:700}
+.btn:hover{filter:brightness(1.08)}
+.btn[disabled]{opacity:.4;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--fg);border:1px solid var(--line);font-weight:600}
+.btn.ghost:hover{border-color:var(--acc)}
+.muted{color:var(--mut)}
+/* Menü */
+.hero{padding:10px 0 22px;display:grid;gap:12px;max-width:760px}
+.hero h1{font-size:clamp(1.7rem,4.5vw,2.6rem)}
+.hero p{margin:0;color:var(--mut)}
+.world{margin-top:22px}
+.world h2{font-size:1.05rem;letter-spacing:.04em;text-transform:uppercase;color:var(--acc);margin-bottom:4px}
+.world .sub{color:var(--mut);margin:0 0 10px}
+.lvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.lv{display:grid;gap:4px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;min-width:0}
+.lv:hover:not([disabled]){border-color:var(--acc)}
+.lv[disabled]{opacity:.45;cursor:not-allowed}
+.lv b{font-size:1rem}.lv span{font-size:.82rem;color:var(--mut)}
+.stars{color:var(--acc);letter-spacing:2px;font-size:.95rem}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.codebox{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px}
+.codebox input{background:var(--bg);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:8px 10px;font-family:var(--mono);min-width:0;width:190px}
+/* Level */
+.lvhead{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:4px 0 12px}
+.lvhead h2{font-size:1.25rem}
+.pill{font-size:.75rem;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--line);border-radius:99px;padding:2px 10px;color:var(--mut)}
+.play{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);gap:16px;align-items:start}
+@media(max-width:860px){.play{grid-template-columns:minmax(0,1fr)}.stage{order:2}.side{order:1}}
+.stage{background:var(--panel);border-radius:10px;border:1px solid var(--line);overflow:hidden;position:relative}
+canvas{display:block;width:100%;touch-action:manipulation}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 10px;font-size:.78rem;color:var(--mut);background:var(--panel);border-top:1px solid var(--line)}
+/* Wurzelzeichen mit durchgehendem Strich (wird per Skript aus √ erzeugt) */
+.rt{display:inline-flex;align-items:stretch;white-space:nowrap;margin:.12em .04em 0 .04em;vertical-align:baseline}
+.rs{position:relative;width:.62em;flex:none}
+.rs svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+.rs .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.rr{border-top:.07em solid currentColor;padding:.1em .1em 0 .06em;line-height:1.2}
+/* Vektorpfeil über Buchstaben (aus Buchstabe + U+20D7) */
+.va{position:relative;display:inline-block;padding-top:.28em;line-height:1.05;margin:0 .03em}
+.va svg{position:absolute;left:.04em;top:.07em;width:calc(100% - .04em);height:.3em;overflow:visible}
+.tblwrap{overflow-x:auto}.logtbl{width:100%;border-collapse:collapse;font-size:.88rem;margin-top:8px}.logtbl th,.logtbl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line)}.logtbl th{color:var(--mut);font-weight:600}
+.mfigs{display:flex;flex-wrap:wrap;gap:14px;margin:12px 0 4px}
+.mfig{margin:0;flex:1 1 230px}
+.mfig>svg{width:100%;height:auto;display:block;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:4px;background:rgba(255,255,255,.03)}
+.mfig figcaption{font-size:.84rem;color:var(--mut);margin-top:5px;line-height:1.4}
+[hidden]{display:none!important}
+.ph{display:grid;gap:6px;place-content:center;text-align:center;min-height:220px;padding:20px;color:var(--mut);background:repeating-linear-gradient(45deg,var(--bg2),var(--bg2) 10px,var(--panel) 10px,var(--panel) 20px)}.ph b{color:var(--fg)}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.side{display:grid;gap:12px;min-width:0}
+.story{border-left:4px solid var(--acc)}
+.story .tag{font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-weight:700}
+.task{font-size:1.02rem}
+.task b{color:var(--acc)}
+.prog{display:flex;gap:6px}
+.prog i{flex:1;height:6px;border-radius:3px;background:var(--line)}
+.prog i.d{background:var(--ok)}.prog i.c{background:var(--acc)}
+.fb{min-height:1.4em;font-weight:600}
+.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}.fb.info{color:var(--info)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fields{display:flex;flex-wrap:wrap;gap:10px}
+.fld{display:grid;gap:3px;font-size:.85rem;color:var(--mut)}
+.fld input{width:96px;background:var(--bg);border:2px solid var(--line);border-radius:8px;color:var(--fg);padding:8px 10px;font:600 1rem var(--mono)}
+.fld input.bad{border-color:var(--bad)}.fld input.good{border-color:var(--ok)}
+.opts{display:grid;gap:8px}
+.opt{text-align:left;background:var(--bg2);border:2px solid var(--line);border-radius:8px;padding:9px 12px}
+.opt:hover:not([disabled]){border-color:var(--acc)}
+.opt.bad{border-color:var(--bad);opacity:.6}.opt.good{border-color:var(--ok)}
+.tips p{margin:6px 0 0;padding:8px 10px;background:var(--bg2);border-radius:8px;border-left:3px solid var(--info);font-size:.92rem}
+.stepper{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:center}
+.stepper .ctl{display:flex;align-items:center;gap:6px}
+.stepper button{width:38px;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);font-size:1.2rem;font-weight:700}
+.stepper button:hover{border-color:var(--acc)}
+.stepper output{min-width:34px;text-align:center;font:700 1.15rem var(--mono)}
+.stepper label{font-weight:700}
+.readout{font:700 1.05rem var(--mono);padding:8px 10px;background:var(--bg);border-radius:8px;border:1px solid var(--line)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{background:var(--bg2);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:.85rem}
+.chips button.on{background:var(--acc);color:var(--acc-fg);border-color:var(--acc);font-weight:700}
+.check li{list-style:none}.check{margin:0;padding:0;display:grid;gap:4px;font-size:.92rem}
+.check li::before{content:"○ ";color:var(--mut)}.check li.y::before{content:"✓ ";color:var(--ok)}
+.vec{display:inline-grid;vertical-align:middle;border-left:2px solid currentColor;border-right:2px solid currentColor;border-radius:6px;padding:0 6px;margin:0 3px;font:600 .95em/1.15 var(--mono);text-align:center}
+.merk{border-left:4px solid var(--ok)}
+.merk h3{font-size:1rem;color:var(--ok);margin-bottom:6px}
+.merk ul{margin:6px 0 0;padding-left:18px}.merk li{margin:3px 0}
+.result{text-align:center;padding:20px}
+.result .big{font-size:2rem;color:var(--acc);letter-spacing:6px}
+.code{font:800 1.5rem var(--mono);letter-spacing:.18em;color:var(--acc)}
+.log{width:100%;min-height:200px;background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:10px;font:13px/1.4 var(--mono)}
+.modal{display:grid;gap:12px;max-width:760px}
+
+/* Gamification */
+.pilot{display:flex;align-items:center;gap:10px;font-size:.85rem;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:5px 14px}
+.pilot b{color:var(--acc)}
+.bar{display:inline-block;width:70px;height:6px;background:var(--line);border-radius:3px;overflow:hidden;vertical-align:middle}
+.bar.big{display:block;width:100%;height:10px;border-radius:5px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#ffd36b);border-radius:inherit;transition:width .6s}
+.small{font-size:.8rem}
+.hero{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:22px;align-items:center}
+@media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr)}.herovis{order:-1}}
+.herotxt{display:grid;gap:12px}
+.herovis{display:grid;gap:8px}
+#heroCv{border-radius:12px;border:1px solid var(--line);width:100%}
+.rules ul{margin:6px 0 0;padding-left:18px;font-size:.9rem;color:var(--mut)}.rules li{margin:3px 0}.rules b{color:var(--fg)}
+.pcard{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;margin-top:6px}
+.pcard .rank{font-size:1.35rem;font-weight:800}.pcard .grow{flex:1;min-width:180px}
+.lv.done{border-color:#3b6b55}
+.hud{display:flex;gap:8px;align-items:center;margin-left:auto}
+.stars.big{font-size:1.4rem}
+.pill.hot{color:var(--acc);border-color:var(--acc)}
+.tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+.tools button{background:var(--bg2);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:.82rem;font-weight:600}
+.tools button.on{background:var(--acc);color:var(--acc-fg);border-color:var(--acc)}
+.tools button[disabled]{opacity:.45;cursor:not-allowed}
+.tools .muted{color:var(--mut)}
+canvas.is3d{cursor:grab}canvas.is3d.grab{cursor:grabbing}
+.toasts{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));display:grid;gap:8px;z-index:50;max-width:min(340px,calc(100vw - 32px))}
+.toast{background:var(--panel);border:1px solid var(--acc);border-radius:10px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:tin .35s ease}
+@keyframes tin{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+.shake{animation:shk .35s}
+@keyframes shk{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+.box{position:relative}
+.pop{position:absolute;right:16px;top:8px;color:var(--ok);font-weight:800;animation:pp 1.1s ease forwards;pointer-events:none}
+@keyframes pp{to{transform:translateY(-26px);opacity:0}}
+.bigstars{display:flex;justify-content:center;gap:10px}
+.bigstars .st{font-size:3.2rem;color:var(--line);transform:scale(.4);opacity:0;animation:stin .5s forwards}
+.bigstars .st.on{color:var(--acc)}
+@keyframes stin{60%{transform:scale(1.25)}to{transform:scale(1);opacity:1}}
+.xprow{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;margin-top:6px}
+.xprow b{color:var(--acc)}
+.rankup{color:var(--acc);font-weight:800;margin:8px 0 0}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;text-align:left}
+.badge{display:grid;gap:3px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;opacity:.55}
+.badge.on{opacity:1;border-color:var(--acc)}
+.medal{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--mut);font-weight:800}
+.badge.on .medal{background:var(--acc);color:var(--acc-fg)}
+.code.small{font-size:1rem;letter-spacing:.1em}
+.goal{margin:2px 0 10px;padding:8px 12px;background:var(--bg);border:1px solid var(--info);border-radius:8px;font-weight:600}
+.goal b{font-family:var(--mono);color:var(--acc)}
+.steps{margin:6px 0 0;padding-left:20px}.steps li{margin:3px 0}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600}.chk input{width:18px;height:18px}
+.cplist{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.cpi{display:grid;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;justify-items:start}
+.cpi.ok{border-color:var(--ok)}
+.prog i.o{opacity:.5}
+.zus{color:var(--info)}
+.cpbox{border-left:4px solid var(--info)}
+.drawbox h3{margin-bottom:6px}
+.plan{margin-top:12px}
+.printonly{display:none}
+
+.mk-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;border-bottom:2px solid var(--ok);padding-bottom:6px;margin:6px 0 4px}
+.mk-head h2{margin:0}.mk-head small{color:var(--mut)}
+.mk-world{--wc:#0b7a5e;margin:18px 0 6px}.mk-world.w2{--wc:#5f3dc4}.mk-world.w3{--wc:#c25e00}
+.mk-wh{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:6px 12px;border-radius:8px;background:var(--wc);color:#fff;font-size:1.02rem}
+.mk-wh small{font-weight:400;opacity:.9;font-size:.82rem}
+.mk-world .merk{border-left:4px solid var(--wc);margin-bottom:8px}
+.mk-world .merk h3{color:var(--fg);display:flex;align-items:center;gap:8px}
+.mk-n{display:inline-block;background:var(--wc);color:#fff;border-radius:999px;padding:1px 10px;font-size:.76rem;font-weight:700;white-space:nowrap}
+.mk-notes{display:none}
+.mk-formula{margin:18px 0 4px;border:2px solid var(--ok);border-radius:10px;padding:10px 14px}
+.mk-formula h3{margin:0 0 6px;color:var(--ok);font-size:1rem}
+.mk-fgrid{display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;align-items:center}
+.mk-fgrid b{color:var(--mut);font-weight:600}
+@media print{
+ :root{color-scheme:light}
+ body{background:#fff!important;color:#000!important;padding:0!important}
+ .top,.noprint,.toasts,.confetti{display:none!important}
+ .printonly{display:block;font-weight:700;margin:0 0 10px}
+ .mfig>svg{color:#000!important;border-color:#999!important;background:#fff!important}.mfig figcaption{color:#333!important}
+ .modal,.box{background:#fff!important;color:#000!important;border:1px solid #888!important}
+ .merk{border-left:4px solid #000!important}.merk h3{color:#000!important}
+ h2{color:#000}.muted{color:#333!important}
+ .box{break-inside:avoid;margin-bottom:8px}
+
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ @page{size:A4;margin:9mm 10mm}
+ .modal{padding:0!important;font-size:9.3pt;line-height:1.34;box-shadow:none!important;background:#fff!important;border:0!important}
+ .mk-head{border-bottom:2px solid #0b7a5e;margin:0 0 3mm;padding-bottom:2mm}.mk-head h2{font-size:17pt;color:#0b7a5e}
+ .mk-head .printonly{margin:0;font-size:9pt;font-weight:400;color:#333}
+ .mk-world{margin:4mm 0 1.5mm}.mk-world:first-of-type{margin-top:0}
+ .mk-wh{break-after:avoid;font-size:10.5pt;padding:1.2mm 3mm;margin:0 0 2mm;border-radius:2mm}
+ .mk-cols{column-count:2;column-gap:6mm}
+ .mk-world{break-inside:auto}.mk-world.w2,.mk-world.w3{break-before:page}
+ .mk-world+.mk-world,.mk-p1+.mk-p2{margin-top:3mm!important}
+ .mk-p2 .mfig{max-width:46mm!important}
+ .mk-notes{display:block!important;margin-top:4mm;border:.6pt solid #bbb;border-radius:2mm;padding:2mm 3mm;break-inside:avoid}
+ .mk-notes b{font-size:9.5pt;color:#0b7a5e}.mk-notes div{margin-top:1mm}.mk-notes i{display:block;height:6.6mm;border-bottom:.3mm solid #bbb}
+ .mk-world{margin:0 0 0!important}.mk-wh{margin:0 0 2mm!important;margin-top:1mm}
+ .box.merk{background:#fff!important;color:#000!important;border:.6pt solid #bbb!important;border-left:3pt solid var(--wc)!important;border-radius:2mm;padding:2mm 3mm!important;margin:0 0 2.5mm!important;break-inside:avoid}
+ .merk h3{color:#000!important;font-size:10pt;margin:0 0 1mm}.mk-n{font-size:8pt;padding:0 2.2mm}
+ .merk ul{padding-left:4.2mm;margin:0}.merk li{margin:.6mm 0}
+ .mfigs{gap:2mm;margin:1.5mm 0 0;display:flex;flex-wrap:nowrap;justify-content:center;align-items:flex-start}.mfig{flex:1 1 0;min-width:0;max-width:42mm!important;margin:0 0 1mm}.mfigs .mfig:only-child{max-width:48mm!important}
+ .mfig figcaption{font-size:7.6pt;margin-top:.8mm;line-height:1.25}
+ .mk-formula{break-inside:avoid;border:1.2pt solid #0b7a5e!important;margin:3mm 0 0;padding:2.5mm 4mm}.mk-formula h3{color:#0b7a5e!important}
+}
+.hangar{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.hg{display:grid;gap:4px;justify-items:center;text-align:center;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:10px;opacity:.45}
+.hg.on{opacity:1;border-color:var(--acc)}
+.hg canvas{border-radius:8px}
+sub,sup{line-height:0}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header class="top">
+  <div class="brand">Drohnen-Pilot<small>Raum &amp; Vektoren · Mathematik 11 T</small></div>
+  <div class="pilot" id="pilot"></div>
+  <nav><button class="chip" id="bHome">Einsatzzentrale</button><button class="chip" id="bMerk">Merkheft</button><button class="chip" id="bBadge">Abzeichen</button><button class="chip" id="bLog">Flugbuch</button><button class="chip" id="bSnd" aria-pressed="true">Ton an</button></nav>
+</header>
+<main id="app"></main>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script>
+"use strict";
+/* ================= Hilfsfunktionen ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const C1='#d9480f',C2='#2b8a3e',C3='#1c7ed6',INK='#1d2a3d';
+const AXC=[C1,C2,C3];
+const proj=p=>[2*p[1]-p[0],2*p[2]-p[0]];          // Schrägbild in Kästchen: x1 = 1 Kästchen-Diagonale, x2/x3 = 2 Kästchen
+const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]);
+const fmt=n=>String(Math.round(n*100)/100).replace('.',',').replace('-','−');
+const fp=p=>'('+p.map(fmt).join(' | ')+')';
+const vc=v=>'<span class="vec">'+v.map(x=>'<i style="font-style:normal">'+(typeof x==='number'?fmt(x):esc(x))+'</i>').join('')+'</span>';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function parseNum(s){
+  if(s==null)return NaN;
+  let t=String(s).replace(/\s/g,'').replace(/,/g,'.').replace(/[−–]/g,'-').toLowerCase();
+  if(!t)return NaN;
+  t=t.replace(/sqrt\(?/g,'√').replace(/wurzel\(?/g,'√').replace(/\)/g,'');
+  let m=t.match(/^(-?[\d.]*)\*?√\(?([\d.]+)$/);
+  if(m){const c=m[1]===''?1:m[1]==='-'?-1:Number(m[1]);return c*Math.sqrt(Number(m[2]));}
+  if(t.includes('/')){const [a,b]=t.split('/');return Number(a)/Number(b);}
+  return /^-?[\d.]+$/.test(t)?Number(t):NaN;
+}
+/* ================= Zeichnen ================= */
+const U3=[[-1,-1],[2,0],[0,2]];   // Achsenrichtungen in Kästchen
+function viewFor(s){
+  const xs=[],ys=[],K=k=>{xs.push(k[0]);ys.push(k[1]);};
+  if(s.dim===2){
+    (s.pts||[]).forEach(q=>K(q.p));(s.arrows||[]).forEach(a=>{K(a.a);K(a.b);});K([-1,-1]);K([0,0]);
+  }else{
+    const e=s.ext||[5,5,5],n=s.neg||[0,0,0];
+    [[e[0]+1,0,0],[-n[0],0,0],[0,e[1]+1,0],[0,-n[1],0],[0,0,e[2]+1],[0,0,-n[2]],[0,0,0]].forEach(p=>K(proj(p)));
+    const P=p=>K(proj(p));
+    (s.pts||[]).forEach(q=>P(q.p));(s.arrows||[]).forEach(a=>{P(a.a);P(a.b);});(s.segs||[]).forEach(g=>{P(g.a);P(g.b);});
+    (s.quaders||[]).forEach(q=>{[0,q.p[0]].forEach(a=>[0,q.p[1]].forEach(b=>[0,q.p[2]].forEach(c=>P([a,b,c]))));});
+  }
+  let x0=Math.floor(Math.min(...xs))-2,x1=Math.ceil(Math.max(...xs))+2,y0=Math.floor(Math.min(...ys))-2,y1=Math.ceil(Math.max(...ys))+2;
+  const mw=s.dim===2?14:20,mh=s.dim===2?10:14;
+  if(x1-x0<mw){const d=mw-(x1-x0);x0-=Math.floor(d/2);x1+=Math.ceil(d/2);}
+  if(y1-y0<mh){const d=mh-(y1-y0);y0-=Math.floor(d/2);y1+=Math.ceil(d/2);}
+  return {x0,x1,y0,y1};
+}
+function vhalo(g,t,x,y,col,font,bg){halo(g,t,x,y,col,font,bg);if(!/^([a-z]|[A-Z]{2})$/.test(t))return;const w=g.measureText(t).width,yy=y-12.5;g.save();g.lineCap='round';g.lineJoin='round';[[bg||'rgba(251,250,243,.95)',4],[col,1.4]].forEach(([c,lw])=>{g.strokeStyle=c;g.lineWidth=lw;g.beginPath();g.moveTo(x,yy);g.lineTo(x+w,yy);g.moveTo(x+w-3.5,yy-2.5);g.lineTo(x+w,yy);g.lineTo(x+w-3.5,yy+2.5);g.stroke();});g.restore();}
+function halo(g,t,x,y,col,font,bg){g.font=font||'700 13px Segoe UI,system-ui,sans-serif';g.lineWidth=4;g.strokeStyle=bg||'rgba(251,250,243,.95)';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y);}
+function arrow(g,x0,y0,x1,y1,col,w,head){
+  g.strokeStyle=col;g.fillStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke();
+  const a=Math.atan2(y1-y0,x1-x0),h=head||10;g.beginPath();g.moveTo(x1,y1);
+  g.lineTo(x1-h*Math.cos(a-.4),y1-h*Math.sin(a-.4));g.lineTo(x1-h*Math.cos(a+.4),y1-h*Math.sin(a+.4));g.closePath();g.fill();
+}
+let SKIN=0;
+const SKINS=['Standard','Kadett-Edition mit Positionslichtern','Pilot-Edition mit Kamera','Senior-Edition mit Leuchtrotoren','Kapitäns-Edition in Gold','Ass-Edition mit Neon-Aura','Geheim-Edition: Hahn-Drohne'];
+function sparkle(g,x,y,s){g.beginPath();g.moveTo(x,y-s);g.lineTo(x+s*.25,y-s*.25);g.lineTo(x+s,y);g.lineTo(x+s*.25,y+s*.25);g.lineTo(x,y+s);g.lineTo(x-s*.25,y+s*.25);g.lineTo(x-s,y);g.lineTo(x-s*.25,y-s*.25);g.closePath();g.fill();}
+function drone(g,x,y,r,col,ink,skin){
+  const player=(col==='#ffb020'),sk=player?(skin==null?SKIN:skin):0,t=performance.now()/1000;
+  g.save();g.translate(x,y);
+  const aura=sk>=3?(sk===3?'80,220,255':sk===4?'255,200,60':sk===6?'255,150,60':'255,90,200'):null;
+  if(aura){const R=r*(sk>=5?2.6:2.1),gr=g.createRadialGradient(0,0,r*.2,0,0,R);gr.addColorStop(0,`rgba(${aura},${.38+.12*Math.sin(t*3)})`);gr.addColorStop(1,`rgba(${aura},0)`);g.fillStyle=gr;g.beginPath();g.arc(0,0,R,0,7);g.fill();}
+  g.strokeStyle=ink||INK;g.lineWidth=Math.max(2,r*.22);
+  const rotor=aura?`rgba(${aura},.55)`:'rgba(60,70,90,.35)';
+  [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b],i)=>{
+    g.beginPath();g.moveTo(0,0);g.lineTo(a*r,b*r*.6);g.stroke();
+    g.fillStyle=rotor;g.beginPath();g.ellipse(a*r,b*r*.6,r*.55,r*.22,0,0,7);g.fill();g.stroke();
+    if(sk>=5){g.save();g.lineWidth=Math.max(1,r*.08);g.beginPath();g.ellipse(a*r,b*r*.6,r*.8,r*.32,0,0,7);g.stroke();g.restore();}
+    if(sk>=1){const on=Math.sin(t*5+i*1.6)>-.3;g.fillStyle=on?(b<0?'#3ddc97':'#ff5a5a'):'rgba(0,0,0,.3)';g.beginPath();g.arc(a*r,b*r*.6,Math.max(1.6,r*.12),0,7);g.fill();}
+  });
+  let body=col;
+  if(sk>=2)body=sk===2?'#4dabf7':sk===3?'#2de2c8':sk===4?'#ffd34d':sk===6?'#6cb4ff':null;
+  if(sk===5){const gr=g.createLinearGradient(-r*.42,-r*.42,r*.42,r*.42);gr.addColorStop(0,'#ff5adb');gr.addColorStop(.5,'#8a7bff');gr.addColorStop(1,'#3ddcc4');body=gr;}
+  if(sk===6){ /* Geheim-Skin: Das Zentrum der Drohne ist ein Hähnchen (Seitenansicht) */
+    const ink2=ink||INK,ln=Math.max(1.5,r*.07),bob=Math.sin(t*3)*r*.03,sw=Math.sin(t*2.4)*r*.05;
+    g.save();g.translate(0,r*-.02);g.scale(1.1,1.1);g.lineWidth=ln;g.lineJoin='round';g.lineCap='round';g.strokeStyle=ink2;
+    const el=(ex,ey,rx,ry,rot,fill)=>{g.fillStyle=fill;g.beginPath();g.ellipse(ex*r,ey*r,rx*r,ry*r,rot,0,7);g.fill();g.stroke();};
+    g.save();g.strokeStyle='#d99a00';g.lineWidth=ln*1.3;[-.1,.14].forEach((lx,i)=>{const dx=sw*(i?-1:1)/r;g.beginPath();g.moveTo(lx*r,.3*r);g.lineTo((lx+dx)*r,.58*r);g.lineTo((lx+dx+.12)*r,.6*r);g.moveTo((lx+dx)*r,.58*r);g.lineTo((lx+dx-.06)*r,.64*r);g.stroke();});g.restore();
+    el(-.55,-.28,.3,.09,-1.25,'#2b8a5a');el(-.55,-.16,.32,.1,-.9,'#1d6b5a');el(-.6,-.04,.32,.1,-.55,'#123f70');
+    el(0,.08,.56,.36,0,'#c2561a');el(-.06,.12,.3,.17,.25,'#8f3a10');
+    el(.36,-.1,.19,.27,-.6,'#d9651e');
+    g.fillStyle='#d9651e';g.beginPath();g.arc(.52*r,-.3*r+bob,.2*r,0,7);g.fill();g.stroke();
+    g.fillStyle='#e03131';[[.44,-.5],[.54,-.54],[.64,-.49]].forEach(([cx,cy])=>{g.beginPath();g.arc(cx*r,cy*r+bob,.09*r,0,7);g.fill();g.stroke();});
+    g.fillStyle='#ffc53d';g.beginPath();g.moveTo(.69*r,-.34*r+bob);g.lineTo(.95*r,-.27*r+bob);g.lineTo(.69*r,-.2*r+bob);g.closePath();g.fill();g.stroke();
+    g.fillStyle='#e03131';g.beginPath();g.arc(.68*r,-.1*r+bob,.07*r,0,7);g.fill();g.stroke();
+    g.fillStyle='#fff';g.beginPath();g.arc(.58*r,-.34*r+bob,.06*r,0,7);g.fill();g.fillStyle='#111';g.beginPath();g.arc(.6*r,-.34*r+bob,.03*r,0,7);g.fill();
+    g.restore();
+  } else {
+  g.fillStyle=body;g.beginPath();g.arc(0,0,r*.42,0,7);g.fill();g.stroke();
+  if(sk>=1){g.save();g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=Math.max(1.2,r*.07);g.beginPath();g.arc(0,0,r*.28,0,7);g.stroke();g.restore();}
+  if(sk>=2){g.fillStyle='#10192b';g.beginPath();g.arc(0,r*.42,r*.17,0,7);g.fill();g.fillStyle='#6cb4ff';g.beginPath();g.arc(-r*.04,r*.4,r*.06,0,7);g.fill();}
+  }
+  if(sk>=4&&sk!==6){g.strokeStyle=ink||INK;g.lineWidth=Math.max(1.5,r*.08);g.beginPath();g.moveTo(0,-r*.42);g.lineTo(0,-r*.95);g.stroke();g.fillStyle=`rgba(255,240,150,${.7+.3*Math.sin(t*4)})`;g.beginPath();g.arc(0,-r*.95,r*.12,0,7);g.fill();}
+  if(sk>=5){g.fillStyle='#fff';for(let k=0;k<3;k++){const an=t*1.6+k*2.094;sparkle(g,Math.cos(an)*r*1.55,Math.sin(an)*r*.95,r*.2);}}
+  g.restore();
+}
+function draw(cv,s,hov){
+  const dpr=window.devicePixelRatio||1,Wc=cv.clientWidth||600,v=viewFor(s),cell=Wc/(v.x1-v.x0),Hc=cell*(v.y1-v.y0);
+  cv.style.height=Hc+'px';cv.width=Math.round(Wc*dpr);cv.height=Math.round(Hc*dpr);
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  const X=k=>(k-v.x0)*cell,Y=k=>(v.y1-k)*cell;cv._v={v,cell};
+  g.fillStyle='#fbfaf3';g.fillRect(0,0,Wc,Hc);
+  const major=s.dim===2?1:2;
+  for(let k=v.x0;k<=v.x1;k++){g.strokeStyle=(k%major===0)?'#b4cde6':'#d9e6f3';g.lineWidth=(k%major===0)?1:.7;g.beginPath();g.moveTo(X(k),0);g.lineTo(X(k),Hc);g.stroke();}
+  for(let k=v.y0;k<=v.y1;k++){g.strokeStyle=(k%major===0)?'#b4cde6':'#d9e6f3';g.lineWidth=(k%major===0)?1:.7;g.beginPath();g.moveTo(0,Y(k));g.lineTo(Wc,Y(k));g.stroke();}
+  const P=s.dim===2?(p=>p):proj, pt=p=>{const k=P(p);return [X(k[0]),Y(k[1])];};
+  /* Achsen */
+  if(s.dim===2){
+    arrow(g,X(v.x0+.3),Y(0),X(v.x1-.3),Y(0),'#5b6b82',1.5,8);arrow(g,X(0),Y(v.y0+.3),X(0),Y(v.y1-.3),'#5b6b82',1.5,8);
+    g.font='12px Segoe UI,sans-serif';g.fillStyle='#5b6b82';
+    for(let i=v.x0+1;i<v.x1;i++)if(i!==0&&i%1===0&&(i%2===0))g.fillText(i,X(i)-4,Y(0)+14);
+    for(let j=v.y0+1;j<v.y1;j++)if(j!==0&&(j%2===0))g.fillText(j,X(0)+5,Y(j)+4);
+  }else{
+    const e=s.ext||[5,5,5],n=s.neg||[0,0,0];
+    for(let i=0;i<3;i++){
+      const u=U3[i],a=-n[i],b=e[i]+.7,col=AXC[i];
+      if(n[i]>0){g.setLineDash([5,4]);g.strokeStyle=col;g.globalAlpha=.55;g.lineWidth=2;g.beginPath();g.moveTo(X(a*u[0]),Y(a*u[1]));g.lineTo(X(0),Y(0));g.stroke();g.setLineDash([]);g.globalAlpha=1;}
+      arrow(g,X(0),Y(0),X(b*u[0]),Y(b*u[1]),col,2.4,11);
+      halo(g,AX[i],X((b+.35)*u[0])+(i===1?4:-6),Y((b+.35)*u[1])+(i===2?-2:4),col,'700 15px Segoe UI,sans-serif');
+      for(let t=-n[i];t<=e[i];t++){if(!t)continue;const tx=X(t*u[0]),ty=Y(t*u[1]);
+        g.strokeStyle=col;g.lineWidth=1.5;g.beginPath();
+        if(i===0){g.moveTo(tx-3,ty+3);g.lineTo(tx+3,ty-3);}else if(i===1){g.moveTo(tx,ty-4);g.lineTo(tx,ty+4);}else{g.moveTo(tx-4,ty);g.lineTo(tx+4,ty);}
+        g.stroke();
+        if(s.ticks!==false){g.fillStyle=col;g.font='600 11px Segoe UI,sans-serif';g.fillText(String(t).replace('-','−'),tx+(i===0?-14:i===1?-3:-16),ty+(i===0?-4:i===1?16:4));}
+      }
+    }
+    halo(g,'O',X(0)-14,Y(0)+16,INK,'700 14px Segoe UI,sans-serif');
+  }
+  /* Quader */
+  (s.quaders||[]).forEach(q=>{
+    const p=q.p,o=q.o||[0,0,0],c=[0,1].flatMap(a=>[0,1].flatMap(b=>[0,1].map(d=>[o[0]+a*(p[0]-o[0]),o[1]+b*(p[1]-o[1]),o[2]+d*(p[2]-o[2])])));
+    g.setLineDash([4,4]);g.strokeStyle='#7d8da3';g.lineWidth=1.2;
+    c.forEach((A,i)=>c.forEach((B,j)=>{if(i<j&&A.filter((x,m)=>x!==B[m]).length===1){const a=pt(A),b=pt(B);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();}}));
+    g.setLineDash([]);
+    if(q.path){const w=[o,[p[0],o[1],o[2]],[p[0],p[1],o[2]],p];
+      for(let i=0;i<3;i++){const a=pt(w[i]),b=pt(w[i+1]);g.strokeStyle=AXC[i];g.lineWidth=4;g.globalAlpha=.85;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.globalAlpha=1;}}
+  });
+  (s.segs||[]).forEach(sg=>{const a=pt(sg.a),b=pt(sg.b);g.strokeStyle=sg.c||INK;g.lineWidth=sg.w||2.5;g.setLineDash(sg.dash?[6,5]:[]);g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke();g.setLineDash([]);});
+  (s.arrows||[]).forEach(ar=>{const a=pt(ar.a),b=pt(ar.b);arrow(g,a[0],a[1],b[0],b[1],ar.hl?'#e8590c':(ar.c||'#8a3ffc'),ar.hl?4:ar.w||3,11);
+    if(ar.l)vhalo(g,ar.l,(a[0]+b[0])/2+6,(a[1]+b[1])/2-7,ar.c||'#8a3ffc');});
+  (s.pts||[]).forEach(q=>{
+    const [x,y]=pt(q.p),r=Math.max(5,cell*.3);
+    if(q.kind==='drone')drone(g,x,y,r*1.15,q.c||'#ffb020');
+    else if(q.kind==='ghost')drone(g,x,y,r*1.15,'#3ddcc4');
+    else if(q.kind==='pad'){g.strokeStyle=q.c||'#c2255c';g.lineWidth=2.5;g.beginPath();g.arc(x,y,r*1.2,0,7);g.stroke();g.beginPath();g.moveTo(x-r*.7,y);g.lineTo(x+r*.7,y);g.moveTo(x,y-r*.7);g.lineTo(x,y+r*.7);g.stroke();}
+    else{g.fillStyle=q.c||INK;g.beginPath();g.arc(x,y,r*.7,0,7);g.fill();}
+    if(q.l)halo(g,q.l,x+r*1.2,y-r*1.1,q.c||INK);
+  });
+  if(hov){const x=X(hov[0]),y=Y(hov[1]);g.strokeStyle='rgba(194,37,92,.8)';g.lineWidth=2;g.beginPath();g.arc(x,y,Math.max(6,cell*.35),0,7);g.stroke();}
+}
+function kAt(cv,ev){
+  const r=cv.getBoundingClientRect(),m=cv._v;if(!m)return null;
+  const t=ev.touches&&ev.touches[0]?ev.touches[0]:ev,x=(t.clientX-r.left),y=(t.clientY-r.top);
+  cv._raw=[x/m.cell+m.v.x0,m.v.y1-y/m.cell];
+  return [Math.round(x/m.cell+m.v.x0),Math.round(m.v.y1-y/m.cell)];
+}
+/* ================= 3D-Ansicht (drehbar) ================= */
+const ROT0={yaw:-0.62,pitch:0.42,zoom:1};
+const ROT={...ROT0};
+const AXD=['#ff7a45','#4cd07d','#4dabf7'];
+function draw3d(cv,s,opt){
+  opt=opt||{};const rot=opt.rot||ROT;
+  const dpr=window.devicePixelRatio||1,Wc=cv.clientWidth||600,Hc=Math.round(Wc*(opt.aspect||0.78));
+  cv.style.height=Hc+'px';cv.width=Math.round(Wc*dpr);cv.height=Math.round(Hc*dpr);
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+  const e=s.ext||[4,4,4],n=s.neg||[0,0,0];
+  let R=Math.max(e[0],e[1],e[2],n[0],n[1],n[2],3)+1;
+  const all=[...(s.pts||[]).map(q=>q.p),...(s.arrows||[]).flatMap(a=>[a.a,a.b])];
+  all.forEach(p=>p.forEach(x=>{if(Math.abs(x)+1>R)R=Math.abs(x)+1;}));
+  const sc=Math.min(Wc,Hc*1.15)*0.50/R*rot.zoom,cx=Wc/2,cy=Hc*0.56;
+  const cyw=Math.cos(rot.yaw),syw=Math.sin(rot.yaw),cp=Math.cos(rot.pitch),sp=Math.sin(rot.pitch);
+  const P=p=>{const a=p[0],b=p[1],c=p[2],b1=b*cyw+a*syw,a1=-b*syw+a*cyw,c1=c*cp-a1*sp,a2=c*sp+a1*cp;return [cx+b1*sc,cy-c1*sc,a2];};
+  const bg=g.createLinearGradient(0,0,0,Hc);bg.addColorStop(0,'#0b1730');bg.addColorStop(1,'#16294a');g.fillStyle=bg;g.fillRect(0,0,Wc,Hc);
+  const line=(a,b,col,w,dash)=>{const A=P(a),B=P(b);g.strokeStyle=col;g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();g.moveTo(A[0],A[1]);g.lineTo(B[0],B[1]);g.stroke();g.setLineDash([]);};
+  const HB='rgba(11,23,48,.9)';
+  /* Boden-Raster (x₁x₂-Ebene) */
+  const gx=Math.max(e[0],4),gy=Math.max(e[1],4),gnx=Math.max(n[0],0),gny=Math.max(n[1],0);
+  for(let i=-gnx;i<=gx;i++)line([i,-gny,0],[i,gy,0],'rgba(130,170,230,.16)',1);
+  for(let j=-gny;j<=gy;j++)line([-gnx,j,0],[gx,j,0],'rgba(130,170,230,.16)',1);
+  /* Achsen */
+  for(let i=0;i<3;i++){
+    const u=[0,0,0];u[i]=1;const lo=u.map(x=>-x*n[i]),hi=u.map(x=>x*(e[i]+.8));
+    if(n[i]>0)line(lo,[0,0,0],AXD[i],1.6,[5,4]);
+    const A=P([0,0,0]),B=P(hi);arrow(g,A[0],A[1],B[0],B[1],AXD[i],2.4,10);
+    const L=P(u.map(x=>x*(e[i]+1.35)));halo(g,AX[i],L[0]-8,L[1]+5,AXD[i],'700 15px Segoe UI,sans-serif',HB);
+    for(let t=-n[i];t<=e[i];t++){if(!t)continue;const T=P(u.map(x=>x*t));g.fillStyle=AXD[i];g.beginPath();g.arc(T[0],T[1],2.2,0,7);g.fill();
+      if(opt.ticks!==false&&Math.abs(t)<=9){g.font='600 10px Segoe UI,sans-serif';g.globalAlpha=.85;g.fillText(String(t).replace('-','−'),T[0]+5,T[1]+13);g.globalAlpha=1;}}
+  }
+  const O=P([0,0,0]);halo(g,'O',O[0]-14,O[1]+16,'#e9eff9','700 13px Segoe UI,sans-serif',HB);
+  /* Quader */
+  (s.quaders||[]).forEach(q=>{const p=q.p,o=q.o||[0,0,0];
+    const c=[0,1].flatMap(a=>[0,1].flatMap(b=>[0,1].map(d=>[o[0]+a*(p[0]-o[0]),o[1]+b*(p[1]-o[1]),o[2]+d*(p[2]-o[2])])));
+    c.forEach((A,i)=>c.forEach((B,j)=>{if(i<j&&A.filter((x,m)=>Math.abs(x-B[m])>1e-9).length===1)line(A,B,'rgba(200,215,240,.5)',1.2,[4,4]);}));
+    if(q.path){const w=[o,[p[0],o[1],o[2]],[p[0],p[1],o[2]],p];for(let i=0;i<3;i++)line(w[i],w[i+1],AXD[i],4);}});
+  (s.segs||[]).forEach(sg=>line(sg.a,sg.b,({'#0b7285':'#3ddcc4','#c2255c':'#ff8fb1'})[sg.c]||sg.c||'#e9eff9',sg.w||2.5,sg.dash?[6,5]:null));
+  (s.arrows||[]).forEach(ar=>{const A=P(ar.a),B=P(ar.b);arrow(g,A[0],A[1],B[0],B[1],'#c9a6ff',3.2,11);
+    if(ar.l)vhalo(g,ar.l,(A[0]+B[0])/2+6,(A[1]+B[1])/2-8,'#c9a6ff','700 13px Segoe UI,sans-serif',HB);});
+  /* Punkte nach Tiefe sortiert */
+  const items=(s.pts||[]).map(q=>({q,pp:P(q.p)})).sort((a,b)=>a.pp[2]-b.pp[2]);
+  items.forEach(({q,pp})=>{
+    const [x,y]=pp,r=Math.max(7,sc*.28);
+    if(q.kind==='drone'||q.kind==='ghost'){const F=P([q.p[0],q.p[1],0]);
+      g.strokeStyle='rgba(200,215,240,.45)';g.setLineDash([3,4]);g.lineWidth=1.2;g.beginPath();g.moveTo(x,y);g.lineTo(F[0],F[1]);g.stroke();g.setLineDash([]);
+      g.fillStyle='rgba(0,0,0,.35)';g.beginPath();g.ellipse(F[0],F[1],r*.9,r*.35,0,0,7);g.fill();
+      drone(g,x,y,r*1.2,q.kind==='ghost'?'#3ddcc4':'#ffb020','#e9eff9');}
+    else if(q.kind==='pad'){g.strokeStyle='#ff6b9a';g.lineWidth=2.5;g.beginPath();g.arc(x,y,r*1.1,0,7);g.stroke();g.beginPath();g.moveTo(x-r*.7,y);g.lineTo(x+r*.7,y);g.moveTo(x,y-r*.7);g.lineTo(x,y+r*.7);g.stroke();}
+    else{g.fillStyle='#ff8fb1';g.beginPath();g.arc(x,y,r*.6,0,7);g.fill();}
+    if(q.l)halo(g,q.l,x+r*1.3,y-r*1.1,q.kind==='ghost'?'#3ddcc4':'#f4f7fd','700 13px Segoe UI,sans-serif',HB);
+  });
+}
+function attach3d(cv,redrawFn){
+  const ptrs=new Map();let pd=0;
+  cv.addEventListener('pointerdown',e=>{if(S.mode!=='3d')return;cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);pd=0;cv.classList.add('grab');});
+  cv.addEventListener('pointermove',e=>{if(S.mode!=='3d'||!ptrs.has(e.pointerId))return;const o=ptrs.get(e.pointerId);
+    if(ptrs.size===1){ROT.yaw+=(e.clientX-o[0])*0.011;ROT.pitch=Math.max(-1.45,Math.min(1.45,ROT.pitch+(e.clientY-o[1])*0.011));}
+    ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+    if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)ROT.zoom=Math.max(.5,Math.min(3,ROT.zoom*d/pd));pd=d;}
+    redrawFn();});
+  const up=e=>{ptrs.delete(e.pointerId);pd=0;if(!ptrs.size)cv.classList.remove('grab');};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{if(S.mode!=='3d')return;e.preventDefault();ROT.zoom=Math.max(.5,Math.min(3,ROT.zoom*(e.deltaY<0?1.1:.91)));redrawFn();},{passive:false});
+}
+/* ================= Töne ================= */
+let AC=null;
+function audioOn(){try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'&&AC.resume)AC.resume();}catch(e){}return AC;}
+['pointerdown','keydown','touchstart','click'].forEach(ev=>document.addEventListener(ev,audioOn,{capture:true,passive:true}));
+function sfx(kind){
+  if(!S.sound)return;
+  try{audioOn();if(!AC)return;
+    const seq={ok:[[660,.0,.09],[880,.09,.12]],bad:[[190,0,.18]],tip:[[520,0,.08]],star:[[523,0,.1],[659,.1,.1],[784,.2,.1],[1047,.3,.25]],badge:[[784,0,.1],[988,.1,.1],[1319,.2,.3]]}[kind]||[];
+    seq.forEach(([f,t,d])=>{const o=AC.createOscillator(),gn=AC.createGain();o.type=kind==='bad'?'sawtooth':'triangle';o.frequency.value=f;
+      gn.gain.setValueAtTime(.0001,AC.currentTime+t);gn.gain.exponentialRampToValueAtTime(.12,AC.currentTime+t+.02);gn.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+t+d);
+      o.connect(gn);gn.connect(AC.destination);o.start(AC.currentTime+t);o.stop(AC.currentTime+t+d+.05);});}catch(e){}
+}
+/* ================= Konfetti, Toasts, Punkte-Popup ================= */
+function confetti(){
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  const c=document.createElement('canvas');c.className='confetti';document.body.appendChild(c);
+  const W=c.width=innerWidth,H=c.height=innerHeight,g=c.getContext('2d'),cols=['#ffb020','#3ddc97','#6cb4ff','#ff6b9a','#c9a6ff'];
+  const ps=Array.from({length:110},()=>({x:W/2+(Math.random()-.5)*120,y:H*.35,vx:(Math.random()-.5)*11,vy:-Math.random()*11-3,s:4+Math.random()*6,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:cols[Math.random()*5|0]}));
+  let t0=performance.now();
+  (function f(t){const dt=(t-t0)/1000;g.clearRect(0,0,W,H);
+    ps.forEach(p=>{p.vy+=.28;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;g.save();g.translate(p.x,p.y);g.rotate(p.r);g.fillStyle=p.c;g.globalAlpha=Math.max(0,1-dt/2.6);g.fillRect(-p.s/2,-p.s/3,p.s,p.s*.6);g.restore();});
+    if(dt<2.6)requestAnimationFrame(f);else c.remove();})(t0);
+}
+function toast(html){const b=$('#toasts'),d=document.createElement('div');d.className='toast';d.innerHTML=html;b.appendChild(d);setTimeout(()=>d.remove(),4800);}
+function pop(txt){const s=$('.side .box:last-of-type');if(!s)return;const d=document.createElement('span');d.className='pop';d.textContent=txt;s.appendChild(d);setTimeout(()=>d.remove(),1200);}
+/* ================= Startseiten-Drohne (freier Flug) ================= */
+let heroToken=0;
+function startHero(cvh){
+  const token=++heroToken;let paused=false,running=false;
+  const rnd=(a,b)=>a+Math.random()*(b-a);
+  const d={x:.5,y:.5,z:.5,vx:0,vy:0,vz:0,tx:.5,ty:.5,tz:.5},trail=[];
+  const pick=()=>{d.tx=rnd(.12,.88);d.ty=rnd(.2,.8);d.tz=rnd(.2,.9);};pick();
+  const stars=Array.from({length:40},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.4+.3,p:Math.random()*6}));
+  let last=performance.now();
+  function frame(now){
+    if(token!==heroToken||!cvh.isConnected){running=false;return;}
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    const dpr=window.devicePixelRatio||1,W=cvh.clientWidth||500,H=Math.round(W*.8);
+    if(cvh.width!==Math.round(W*dpr)||cvh.height!==Math.round(H*dpr)){cvh.style.height=H+'px';cvh.width=Math.round(W*dpr);cvh.height=Math.round(H*dpr);}
+    const g=cvh.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);
+    if(Math.hypot(d.tx-d.x,d.ty-d.y,(d.tz-d.z)*.6)<.06)pick();
+    const k=2.2,damp=1.6;
+    d.vx+=((d.tx-d.x)*k-d.vx*damp)*dt;d.vy+=((d.ty-d.y)*k-d.vy*damp)*dt;d.vz+=((d.tz-d.z)*k-d.vz*damp)*dt;
+    d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
+    const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0b1730');bg.addColorStop(1,'#1a2f55');g.fillStyle=bg;g.fillRect(0,0,W,H);
+    stars.forEach(s=>{g.globalAlpha=.35+.35*Math.sin(now/900+s.p);g.fillStyle='#cfe0ff';g.beginPath();g.arc(s.x*W,s.y*H,s.r,0,7);g.fill();});g.globalAlpha=1;
+    const sz=W*(.045+.05*d.z),x=d.x*W,y=d.y*H+Math.sin(now/170)*sz*.05;
+    trail.push([x,y,sz]);if(trail.length>38)trail.shift();
+    trail.forEach((t,i)=>{g.globalAlpha=i/trail.length*.35;g.fillStyle='#ffb020';g.beginPath();g.arc(t[0],t[1],t[2]*.12*(i/trail.length),0,7);g.fill();});g.globalAlpha=1;
+    /* Schatten am Boden */
+    const gy=H*.9;g.fillStyle='rgba(0,0,0,'+(.18+.2*(1-d.z))+')';g.beginPath();g.ellipse(x,gy,sz*(.7+.3*(1-d.z)),sz*.16,0,0,7);g.fill();
+    g.save();g.translate(x,y);g.rotate(Math.max(-.35,Math.min(.35,d.vx*.5)));
+    drone(g,0,0,sz,'#ffb020','#e9eff9');
+    /* drehende Rotoren */
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([a,b],i)=>{g.strokeStyle='rgba(233,239,249,.7)';g.lineWidth=1.5;const ph=now/45+i*1.7,w=Math.abs(Math.cos(ph))*sz*.55;
+      g.beginPath();g.moveTo(a*sz-w,b*sz*.6);g.lineTo(a*sz+w,b*sz*.6);g.stroke();});
+    g.restore();
+    if(!paused)requestAnimationFrame(frame);else running=false;
+  }
+  const go=()=>{if(!running){running=true;last=performance.now();requestAnimationFrame(frame);}};
+  cvh._toggle=()=>{paused=!paused;if(!paused)go();return paused;};
+  go();
+}
+/* ================= Zustand ================= */
+const AX=['x₁','x₂','x₃'];
+const S={unlocked:1,stars:{},errs:{},wrongs:{},merk:{},li:0,ti:0,err:0,wrong:[],tipLoss:0,streak:0,name:'',mode:'flat',sound:true,master:false,cpDone:{},times:{},skips:{},note:'',levelTime:0,t0:0,skipped:[]};
+const app=$('#app');
+let cv=null,scene=null,hover=null,clickH=null;
+const redraw=()=>{if(!cv||!scene)return;if(S.mode==='3d'&&scene.dim===3)draw3d(cv,scene);else draw(cv,scene,clickH?hover:null);};
+window.addEventListener('resize',redraw);
+const extFor=(pts)=>{const ext=[4,4,4],neg=[0,0,0];pts.forEach(p=>p.forEach((x,i)=>{if(x>ext[i])ext[i]=x;if(-x>neg[i])neg[i]=-x;}));return {ext,neg};};
+const planeName=i=>[ 'x₂x₃','x₁x₃','x₁x₂'][i];
+function classify(p){
+  const z=p.map(x=>x===0),n=z.filter(Boolean).length;
+  if(n===3)return {k:'O',t:'Ursprung'};
+  if(n===2)return {k:'axis',t:'auf der '+AX[z.indexOf(false)]+'-Achse'};
+  if(n===1)return {k:'plane',t:'in der '+planeName(z.indexOf(true))+'-Ebene'};
+  return {k:'free',t:'frei im Raum (keine Koordinate ist 0)'};
+}
+/* ================= Fortschritts-Code, Punkte, Ränge, Abzeichen ================= */
+const SALT='FOS11T-Drohne';
+function chk(s){let h=7;s=SALT+s;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return h;}
+const chk2=b=>(chk(b)%1296).toString(36).toUpperCase().padStart(2,'0');
+function encodeProgress(){
+  let v=0;LEVELS.forEach((l,i)=>{v+=(S.stars[l.id]||0)*Math.pow(4,i);});
+  const body=v.toString(36).toUpperCase().padStart(6,'0'),s=body+chk2(body);
+  return s.slice(0,4)+'-'+s.slice(4);
+}
+function decodeProgress(txt){
+  const t=txt.replace(/[^0-9A-Za-z]/g,'').toUpperCase();if(t.length!==8)return null;
+  const body=t.slice(0,6);if(chk2(body)!==t.slice(6))return null;
+  const v=parseInt(body,36);if(!isFinite(v))return null;
+  const st={};LEVELS.forEach((l,i)=>{const s=Math.floor(v/Math.pow(4,i))%4;if(s)st[l.id]=s;});return st;
+}
+const isOpen=i=>S.master||LEVELS.slice(0,i).every(l=>l.bonus||S.stars[l.id]);
+function recalcUnlock(){S.unlocked=LEVELS.filter((l,i)=>isOpen(i)).length;}
+const MASTER='LEHRKRAFT21';
+function tryCode(txt){
+  if(txt.trim().toUpperCase()===MASTER){S.master=true;recalcUnlock();return 'Lehrkraft-Modus: alle Level sind freigeschaltet.';}
+  const st=decodeProgress(txt);if(!st)return null;
+  Object.keys(st).forEach(id=>{S.stars[id]=Math.max(S.stars[id]||0,st[id]);const l=LEVELS.find(x=>x.id==id);if(l)S.merk[id]=l.merk;});
+  CPS.forEach(c=>{if(LEVELS.some(l=>l.id>Math.min(...c.after)&&S.stars[l.id]))S.cpDone[c.id]=true;});
+  recalcUnlock();updPilot();
+  return 'Code akzeptiert. Dein Fortschritt mit '+totalStars()+' Sternen ist wiederhergestellt.'+(secretOK()&&!S.master?' Geheimer Skin freigeschaltet!':'');
+}
+const totalStars=()=>LEVELS.reduce((a,l)=>a+(S.stars[l.id]||0),0);
+const levelXP=(l,st)=>l.tasks.filter(t=>!t.opt).length*40+st*100;
+const totalXP=()=>LEVELS.reduce((a,l)=>a+(S.stars[l.id]?levelXP(l,S.stars[l.id]):0),0);
+let RANKS=[[0,'Flugschüler'],[500,'Kadett'],[1400,'Pilot'],[2600,'Senior-Pilot'],[4000,'Kapitän'],[5600,'Drohnen-Ass']];
+function rankInfo(){
+  const x=totalXP();let i=0;RANKS.forEach((r,j)=>{if(x>=r[0])i=j;});const nx=RANKS[i+1];
+  return {name:RANKS[i][1],i,xp:x,from:RANKS[i][0],next:nx?nx[0]:null,nextName:nx?nx[1]:null,pct:nx?Math.round(100*(x-RANKS[i][0])/(nx[0]-RANKS[i][0])):100};
+}
+const done=id=>!!S.stars[id];
+const BADGES=[
+ {id:'first',n:'Erster Flug',d:'Level 1 abgeschlossen',f:()=>done(1)},
+ {id:'w1',n:'Raumorientiert',d:'Alle Pflicht-Level der Welt Flugplatz geschafft',f:()=>[1,2,3,4,5,6].every(done)},
+ {id:'w2',n:'Vektorfreund',d:'Alle Level der Welt Flugbefehle geschafft',f:()=>[7,8,9,10].every(done)},
+ {id:'w3',n:'Reichweiten-Profi',d:'Alle Level der Welt Reichweite geschafft',f:()=>[11,12].every(done)},
+ {id:'perf',n:'Perfekter Flug',d:'Ein Level mit 3 Sternen',f:()=>LEVELS.some(l=>S.stars[l.id]===3)},
+ {id:'hat',n:'Hattrick',d:'Drei Level in Folge mit 3 Sternen',f:()=>LEVELS.some((l,i)=>i>1&&[0,1,2].every(k=>S.stars[LEVELS[i-k].id]===3))},
+ {id:'half',n:'Halbzeit',d:'7 Level geschafft',f:()=>LEVELS.filter(l=>S.stars[l.id]).length>=7},
+ {id:'coll',n:'Sternensammler',d:'25 Sterne gesammelt',f:()=>totalStars()>=25},
+ {id:'ace',n:'Drohnen-Ass',d:'Höchsten Rang erreicht',f:()=>rankInfo().i>=5},
+ {id:'all',n:'Sternenhimmel',d:'Alle Level mit 3 Sternen',f:()=>LEVELS.every(l=>S.stars[l.id]===3)}];
+const secretOK=()=>S.master||(badgeIds().length===BADGES.length&&totalStars()>=40);
+const secretOn=()=>secretOK()&&(S.secretOn!==undefined?S.secretOn:!S.master);
+const badgeIds=()=>S.master?BADGES.map(b=>b.id):BADGES.filter(b=>b.f()).map(b=>b.id);
+function updPilot(){
+  const r=rankInfo(),el=$('#pilot');SKIN=secretOn()?6:(S.master?5:r.i);if(!el)return;
+  el.innerHTML=`<span><b>${esc(r.name)}</b></span><span class="muted">${r.xp} Punkte</span><span class="stars">★ ${totalStars()}/${LEVELS.length*3}</span><span class="bar" title="${r.next?'Noch '+(r.next-r.xp)+' Punkte bis '+esc(r.nextName):'Höchster Rang'}"><i style="width:${r.pct}%"></i></span>`;
+}
+
+/* ================= Navigation ================= */
+function showMenu(){
+  clickH=null;cv=null;scene=null;recalcUnlock();updPilot();
+  const worlds=[...new Set(LEVELS.map(l=>l.world))],r=rankInfo(),hasProg=totalStars()>0;
+  let h=`<section class="hero"><div class="herotxt"><h1>Willkommen im Drohnen-Pilot-Training</h1>
+  <p>Du fliegst für eine Vermessungsfirma. Deine Drohne bewegt sich im Raum, und du lernst nebenbei, wie man Punkte im 3D-Koordinatensystem beschreibt und was ein Vektor ist. Probiere zuerst selbst aus, die Merksätze bekommst du danach. Plane etwa 90 Minuten ein.</p>
+  <div class="box rules"><b>So gibt es Sterne</b><ul>
+   <li>Jedes Level startet mit 3 ★. Ein Level bringt immer mindestens 1 ★.</li>
+   <li>Fehlversuche: 1 bis 2 kosten 1 ★. Auch Tipps kosten Sterne.</li>
+   <li>Punkte gibt es für jede Aufgabe (40) und jeden Stern (100). Damit steigst du im Rang auf, sammelst Abzeichen und schaltest Skins frei.</li></ul></div></div>
+  <div class="herovis"><canvas id="heroCv" aria-label="Animierte Drohne, die frei umherfliegt"></canvas><button class="chip" id="heroPause" style="justify-self:start">Animation anhalten</button></div></section>
+  <section class="box pcard"><canvas id="myDrone" width="110" height="76" style="width:110px;height:76px" aria-label="Dein Drohnen-Modell"></canvas><div><div class="muted small">Dein Rang</div><div class="rank">${esc(r.name)}</div></div>
+   <div><div class="muted small">Flugpunkte</div><div class="rank">${r.xp}</div></div>
+   <div><div class="muted small">Sterne</div><div class="rank stars">${totalStars()} / ${LEVELS.length*3}</div></div>
+   <div class="grow"><div class="muted small">${r.next?'Noch '+(r.next-r.xp)+' Punkte bis '+esc(r.nextName):'Höchster Rang erreicht'}</div><div class="bar big"><i style="width:${r.pct}%"></i></div></div>
+   <button class="btn ghost" id="toBadges">Abzeichen ${badgeIds().length}/${BADGES.length}</button></section>`;
+  h+=planBox();
+  worlds.forEach(w=>{
+    const ls=LEVELS.filter(l=>l.world===w);
+    h+=`<section class="world"><h2>${esc(w)}</h2><p class="sub">${esc(WORLD_SUB[w]||'')}</p><div class="lvgrid">`;
+    ls.forEach(l=>{const i=LEVELS.indexOf(l),open=isOpen(i),st=S.stars[l.id]||0;
+      h+=`<button class="lv ${st?'done':''}" data-i="${i}" ${open?'':'disabled'}><b>${l.id}. ${esc(l.title)}</b><span>${esc(l.sub)}</span><span class="stars">${st?'★'.repeat(st)+'☆'.repeat(3-st):(open?'bereit zum Start':'gesperrt')}</span><span class="muted small">ca. ${l.min} min${l.bonus?' · <b class="zus">Zusatz</b>':''}</span></button>`;});
+    h+='</div></section>';
+  });
+  h+=`<div class="codebox"><b>Code eingeben</b><input id="codeIn" placeholder="z. B. 0A1B-2C3D" autocomplete="off" spellcheck="false"><button class="btn" id="codeGo">Fortschritt laden</button><span id="codeMsg" class="muted"></span></div>
+  ${hasProg?`<p class="muted">Dein aktueller Code: <span class="code small">${encodeProgress()}</span> (aufschreiben, damit du später weitermachen kannst)</p>`:''}`;
+  app.innerHTML=h;
+  app.querySelectorAll('.lv').forEach(b=>b.onclick=()=>startLevel(+b.dataset.i));
+  {const g=$('#myDrone').getContext('2d');g.fillStyle='#0f1c33';g.fillRect(0,0,110,76);drone(g,55,38,17,'#ffb020','#e9eff9');}
+  $('#toBadges').onclick=showBadges;app.querySelectorAll('[data-cp]').forEach(b=>b.onclick=()=>showSubmit(CPS.find(c=>c.id==b.dataset.cp),showMenu));
+  $('#codeGo').onclick=()=>{const m=tryCode($('#codeIn').value);if(m){showMenu();$('#codeMsg').textContent=m;}else $('#codeMsg').textContent='Dieser Code passt nicht. Prüfe die Schreibweise.';};
+  $('#codeIn').onkeydown=e=>{if(e.key==='Enter')$('#codeGo').click();};
+  startHero($('#heroCv'));$('#heroPause').onclick=e=>{e.target.textContent=$('#heroCv')._toggle()?'Animation starten':'Animation anhalten';};
+}
+function showBadges(){
+  clickH=null;cv=null;scene=null;const have=new Set(badgeIds());
+  app.innerHTML=`<div class="modal"><h2>Abzeichen</h2><p class="muted">${have.size} von ${BADGES.length} freigeschaltet.</p><div class="badges">`+
+   BADGES.map(b=>`<div class="badge ${have.has(b.id)?'on':''}"><span class="medal">${have.has(b.id)?'★':'?'}</span><b>${esc(b.n)}</b><span class="muted">${esc(b.d)}</span></div>`).join('')+'</div><h2 style="margin-top:22px">Hangar</h2><p class="muted">Mit jedem neuen Rang wird deine Drohne cooler.</p><div class="hangar">'+RANKS.map((r,i)=>`<div class="hg ${i<=SKIN?'on':''}"><canvas width="170" height="104" data-s="${i}" style="width:170px;height:104px"></canvas><b>${esc(r[1])}</b><span class="muted small">${esc(SKINS[i])}</span><span class="small">${i<=SKIN?'freigeschaltet':'ab '+r[0]+' Punkten'}</span></div>`).join('')+(secretOK()
+    ?`<div class="hg on"><canvas width="170" height="104" data-s="6" style="width:170px;height:104px"></canvas><b>Geheim-Edition</b><span class="muted small">${esc(SKINS[6])}</span><button class="chip" id="secTg">${secretOn()?'Wieder ablegen':'Tragen'}</button></div>`
+    :`<div class="hg"><canvas width="170" height="104" data-s="-1" style="width:170px;height:104px"></canvas><b>???</b><span class="muted small">Geheimer Skin</span><span class="small">Nur für echte Profis: Alle Abzeichen und mindestens 40 Sterne.</span></div>`)+'</div></div>';
+  {const tg=$('#secTg');if(tg)tg.onclick=()=>{S.secretOn=!secretOn();updPilot();showBadges();};}
+  app.querySelectorAll('.hangar canvas').forEach(k=>{const g=k.getContext('2d');g.fillStyle='#0f1c33';g.fillRect(0,0,170,104);if(+k.dataset.s<0){g.fillStyle='#2a3d5f';g.font='700 56px Segoe UI,sans-serif';g.textAlign='center';g.fillText('?',85,74);}else drone(g,85,52,28,'#ffb020','#e9eff9',+k.dataset.s);});
+}
+function merkText(root){
+  return [...root.querySelectorAll('.box.merk')].map(b=>{
+    const c=b.cloneNode(true);c.querySelectorAll('.vec').forEach(v=>{v.replaceWith('('+[...v.children].map(x=>x.textContent).join(' | ')+')');});
+    return c.querySelector('h3').textContent+'\n'+[...c.querySelectorAll('li')].map(li=>'- '+li.textContent.trim()).join('\n');}).join('\n\n');
+}
+function showMerk(){
+  clickH=null;cv=null;scene=null;
+  const ids=(S.master?LEVELS.map(l=>String(l.id)):Object.keys(S.merk)).filter(id=>!LEVELS.find(l=>l.id==id).bonus).sort((x,y)=>x-y);
+  const get=id=>S.master?LEVELS.find(l=>l.id==id).merk:S.merk[id];
+  const WORLDS=[['w1','Welt 1 · Flugplatz','Koordinaten, Punkte, Lage und Symmetrie'],['w2','Welt 2 · Flugbefehle','Vektoren und Spaltenvektoren'],['w3','Welt 3 · Reichweite','Betrag und Abstand']];
+  const wOf=id=>{const w=LEVELS.find(l=>l.id==id).world;return w==='Flugplatz'?0:w==='Flugbefehle'?1:2;};
+  const secs=WORLDS.map((w,wi)=>{const mine=ids.filter(id=>wOf(id)===wi);if(!mine.length)return '';
+    return `<section class="mk-world ${w[0]}"><h3 class="mk-wh">${w[1]} <small>${w[2]}</small></h3><div class="mk-cols">`+mine.map(id=>`<div class="box merk"><h3><span class="mk-n">Level ${id}</span> ${esc(LEVELS.find(l=>l.id==id).title)}</h3>${get(id)}</div>`).join('')+'</div></section>';});
+  const sec=(secs[0]||secs[1]?'<div class="mk-p1">'+secs[0]+secs[1]+'</div>':'')+(secs[2]?'<div class="mk-p2">'+secs[2]+'FRM</div>':'');
+  const frm=ids.includes('12')?`<section class="mk-formula"><h3>Auf einen Blick</h3><div class="mk-fgrid">
+   <b>Ortsvektor</b><span>OP⃗ = p⃗ = ${vc(['p₁','p₂','p₃'])}</span>
+   <b>Verbindungsvektor</b><span>AB⃗ = b⃗ − a⃗ &nbsp;(Ziel minus Start)</span>
+   <b>Betrag</b><span>|v⃗| = √(v₁² + v₂² + v₃²)</span>
+   <b>Abstand</b><span>d(A, B) = |AB⃗| = √((b₁ − a₁)² + (b₂ − a₂)² + (b₃ − a₃)²)</span></div></section>`:'';
+  app.innerHTML=`<div class="modal"><div class="mk-head"><h2>Merkheft</h2><span class="printonly" id="pn"></span></div><p class="muted noprint">Hier sammeln sich die Erkenntnisse, die du in den Leveln selbst entdeckt hast. Du kannst es als PDF speichern oder den Text kopieren.</p>
+  <div class="row noprint"><label class="fld">Dein Name<input id="mnm" style="width:220px" value="${esc(S.name)}"></label><button class="btn" id="pdf">Als PDF speichern</button><button class="btn ghost" id="mcp">Text kopieren</button></div>
+  <p class="muted small noprint" id="pm"></p><div id="mlist">`+
+   (ids.length?sec.replace('FRM',()=>frm+(frm?'<div class="mk-notes"><b>Meine Notizen</b><div>'+'<i></i>'.repeat(9)+'</div></div>':'')):'<div class="box">Noch leer. Schließe ein Level ab, dann erscheint hier der erste Eintrag.</div>')+'</div></div>';
+  const pn=()=>{S.name=$('#mnm').value;$('#pn').textContent='Drohnen-Pilot · Raum & Vektoren · '+(S.name?S.name+' · ':'')+new Date().toLocaleDateString('de-DE');};pn();$('#mnm').oninput=pn;
+  $('#pdf').onclick=()=>{ $('#pm').textContent=window.claude?'Drucken ist im Link gesperrt. Öffne die HTML-Datei direkt im Browser (Doppelklick), dann geht „Als PDF speichern“. Alternativ: Text kopieren.':'Wähle im Druckdialog als Drucker „Als PDF speichern“ (bei Chrome und Edge) oder unten links „PDF“ (Mac).';if(!window.claude){try{window.print();}catch(e){}}};
+  $('#mcp').onclick=()=>{const t=merkText($('#mlist'));const ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;opacity:0';document.body.appendChild(ta);
+    const done=()=>{$('#pm').textContent='Merkheft-Text kopiert.';ta.remove();};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,()=>{ta.select();try{document.execCommand('copy');done();}catch(e){$('#pm').textContent='Kopieren nicht möglich.';}});
+    else{ta.select();try{document.execCommand('copy');done();}catch(e){$('#pm').textContent='Kopieren nicht möglich.';}}};
+}
+function showLog(){
+  clickH=null;cv=null;scene=null;
+  app.innerHTML=`<div class="modal"><h2>Flugbuch</h2><p class="muted">Dein Ergebnisprotokoll mit Sternen und deinen Fehlversuchen. Kopiere den Text und gib ihn in der Lernplattform ab.</p>
+  <label class="fld">Dein Name<input id="nm" style="width:260px" value="${esc(S.name)}"></label>
+  <textarea class="log" id="rep" readonly></textarea><div class="row"><button class="btn" id="cp">Text kopieren</button><span id="cpm" class="muted"></span></div></div>`;
+  const upd=()=>{S.name=$('#nm').value;$('#rep').value=reportText();};upd();$('#nm').oninput=upd;
+  $('#cp').onclick=()=>{const ta=$('#rep');const done=()=>{$('#cpm').textContent='Kopiert.';};
+    const fb=()=>{ta.select();try{document.execCommand('copy');done();}catch(e){$('#cpm').textContent='Bitte den Text markieren und selbst kopieren.';}};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(done,fb);else fb();};
+}
+$('#bHome').onclick=showMenu;$('#bMerk').onclick=showMerk;$('#bLog').onclick=showLog;
+/* ================= Level-Ablauf ================= */
+function startLevel(i){S.li=i;S.ti=0;S.err=0;S.wrong=[];S.tipLoss=0;S.streak=0;S.levelTime=0;S.skipped=[];renderTask();}
+const errLoss=()=>S.err===0?0:S.err<=2?1:2;
+const starsNow=()=>Math.max(1,3-errLoss()-S.tipLoss);
+function updHud(){const h=$('#hud');if(!h)return;const n=starsNow();
+  h.innerHTML=`<span class="stars big" title="Mögliche Sterne in diesem Level">${'★'.repeat(n)}${'☆'.repeat(3-n)}</span>`+(S.streak>1?`<span class="pill hot">Serie ×${S.streak}</span>`:'');}
+function legend3(){return `<div class="legend"><span><i style="background:${C1}"></i>x₁-Achse (zeigt zu dir, 1 LE = 1 Kästchen-Diagonale)</span><span><i style="background:${C2}"></i>x₂-Achse (nach rechts, 1 LE = 2 Kästchen)</span><span><i style="background:${C3}"></i>x₃-Achse (nach oben, 1 LE = 2 Kästchen)</span></div>`;}
+function setMode(m){
+  S.mode=m;const t=$('#tools');if(!t)return;
+  $('#m1').classList.toggle('on',m==='flat');$('#m2').classList.toggle('on',m==='3d');$('#rs').disabled=(m!=='3d');
+  $('#tmsg').textContent=m==='3d'?'Ziehen: drehen · Mausrad oder zwei Finger: zoomen':'';
+  if(cv){cv.style.touchAction=m==='3d'?'none':'manipulation';cv.classList.toggle('is3d',m==='3d');}
+  redraw();
+}
+function renderTask(){
+  const L=LEVELS[S.li],T=L.tasks[S.ti];scene=null;clickH=null;hover=null;S.mode='flat';S.t0=Date.now();
+  const prog=L.tasks.map((t,i)=>`<i class="${i<S.ti?'d':i===S.ti?'c':''}${t.opt?' o':''}"></i>`).join('');
+  app.innerHTML=`<div class="lvhead"><button class="btn ghost" id="back">← Zentrale</button><h2>Level ${L.id}: ${esc(L.title)}</h2><span class="pill">${esc(L.world)}</span><span class="hud" id="hud"></span></div>
+  <div class="play"><div class="stage"><div class="tools" id="tools"><button id="m1" class="on">Schrägbild</button><button id="m2">3D drehen</button><button id="rs" disabled>↺ Reset</button><span class="muted small" id="tmsg"></span></div><canvas id="cv"></canvas>${T.dim===2?'<div class="legend"><span>1 Kästchen = 1 LE. Klicke auf Pfeile.</span></div>':legend3()}</div>
+  <div class="side">${S.ti===0?`<div class="box story"><div class="tag">Einsatzbefehl</div>${L.story}</div>`:''}
+  <div class="box" id="tbox"><div class="prog">${prog}</div><p class="task" id="task"></p><div class="goal" id="goal" hidden></div><div id="ctl"></div><div class="fb" id="fb"></div>
+  <div class="row"><button class="btn ghost" id="bTip">Tipp</button><button class="btn" id="bNext" hidden></button>${T.opt?'<button class="btn ghost" id="bSkip">Überspringen (Zusatz)</button>':''}</div><div class="tips" id="tips"></div></div></div>`;
+  cv=$('#cv');$('#back').onclick=showMenu;updHud();
+  cv.addEventListener('mousemove',e=>{if(clickH&&S.mode==='flat'){hover=kAt(cv,e);redraw();}});
+  cv.addEventListener('mouseleave',()=>{hover=null;redraw();});
+  cv.addEventListener('click',e=>{if(!clickH)return;if(S.mode==='3d'){const f=$('#fb');if(f){f.className='fb info';f.textContent='Zum Zeichnen wechsle zurück zum Schrägbild.';}return;}const k=kAt(cv,e);hover=k;clickH(k);});
+  attach3d(cv,redraw);
+  $('#m1').onclick=()=>setMode('flat');$('#m2').onclick=()=>setMode('3d');
+  $('#rs').onclick=()=>{Object.assign(ROT,ROT0);redraw();};
+  $('#task').innerHTML=(T.opt?'<span class="pill">Zusatzaufgabe</span> ':'')+T.text;
+  const c={taskErr:0,
+    fb:(m,k)=>{const f=$('#fb');f.className='fb '+(k||'');f.innerHTML=m;if(k==='bad'){const b=$('#tbox');b.classList.remove('shake');void b.offsetWidth;b.classList.add('shake');}},
+    bad:(log)=>{S.err++;c.taskErr++;S.streak=0;S.wrong.push('Aufgabe '+(S.ti+1)+': '+log);sfx('bad');updHud();},
+    charge:(n)=>{S.tipLoss+=n;updHud();},
+    ok:(m)=>{if(c.done)return;c.done=true;c.fb(m||'Richtig!','ok');clickH=null;redraw();
+      if(c.taskErr===0)S.streak++;else S.streak=0;sfx('ok');if(!T.opt)pop('+40');S.levelTime+=Math.min(600,(Date.now()-S.t0)/1000);const sk=$('#bSkip');if(sk)sk.hidden=true;updHud();
+      const n=$('#bNext');n.hidden=false;n.textContent=S.ti+1<L.tasks.length?'Weiter →':'Level abschließen';n.onclick=()=>{S.ti++;S.ti<L.tasks.length?renderTask():finishLevel();};n.focus();},
+    tips:T.tips||[],tipShown:0,done:false};
+  const tipBtn=()=>{const b=$('#bTip'),k=c.tipShown+1;if(k>c.tips.length){b.disabled=true;b.textContent='Keine Tipps mehr';}else{b.disabled=false;b.textContent=`Tipp ${k} · kostet ${k} ★`;}};
+  $('#bTip').onclick=()=>{if(c.tipShown>=c.tips.length||c.done)return;const k=c.tipShown+1;c.charge(k);sfx('tip');
+    const p=document.createElement('p');p.innerHTML=c.tips[c.tipShown++];$('#tips').appendChild(p);tipBtn();};
+  const skb=$('#bSkip');if(skb)skb.onclick=()=>{S.skipped.push(S.ti+1);S.levelTime+=Math.min(600,(Date.now()-S.t0)/1000);S.ti++;S.ti<L.tasks.length?renderTask():finishLevel();};
+  c.refreshTips=()=>{$('#bTip').hidden=!c.tips.length;tipBtn();};
+  RUN[T.t](T,c);c.refreshTips();
+  if((!scene||scene.dim!==3)&&!T.reveal)$('#tools').hidden=true;if(T.reveal)$('#tools').hidden=true;
+  if(L.id===6&&T.kind==='mirror'&&scene&&scene.dim===3)setMode('3d');else redraw();
+}
+function finishLevel(){
+  const L=LEVELS[S.li],st=starsNow(),prev=S.stars[L.id]||0,beforeB=new Set(badgeIds()),beforeR=rankInfo().i,beforeS=secretOK();
+  S.stars[L.id]=Math.max(prev,st);S.errs[L.id]=S.err;S.wrongs[L.id]=S.wrong.slice();S.merk[L.id]=L.merk;S.times[L.id]=Math.round(S.levelTime);S.skips[L.id]=S.skipped.slice();
+  recalcUnlock();updPilot();
+  const newB=BADGES.filter(b=>b.f()&&!beforeB.has(b.id)),r=rankInfo();
+  const later=LEVELS.slice(S.li+1),nextCore=later.find(l=>!l.bonus&&!(l.bonus)),nextBonus=later.length&&later[0].bonus?later[0]:null;
+  const cp=cpAfter(L.id),gate=!!cp&&!S.cpDone[cp.id];
+  const xp=levelXP(L,st),taskXP=L.tasks.filter(t=>!t.opt).length*40;
+  const lossTxt=[];if(errLoss())lossTxt.push(`Fehlversuche −${errLoss()} ★`);if(S.tipLoss)lossTxt.push(`Tipps −${S.tipLoss} ★`);
+  app.innerHTML=`<div class="modal"><div class="box result"><div class="bigstars">${[1,2,3].map(i=>`<span class="st ${i<=st?'on':''}" style="animation-delay:${.25*i}s">★</span>`).join('')}</div>
+  <h2>Level ${L.id} geschafft</h2><p class="muted">${lossTxt.length?'Abzüge: '+lossTxt.join(', ')+'.':'Ohne Fehler und ohne Tipps, perfekt.'}</p>
+  <div class="xprow"><span>Aufgaben +${taskXP}</span><span>Sterne +${st*100}</span><b>Summe +<span id="xpn">0</span></b></div>
+  <p class="muted small" style="margin:8px 0 2px">Rang: <b>${esc(r.name)}</b> · ${r.xp} Punkte ${r.next?'· noch '+(r.next-r.xp)+' bis '+esc(r.nextName):''}</p><div class="bar big"><i style="width:${r.pct}%"></i></div>
+  ${r.i>beforeR?`<p class="rankup">Neuer Rang: ${esc(r.name)}</p><canvas id="rkCv" width="150" height="96" style="width:150px;height:96px;border-radius:10px"></canvas><p class="muted small" style="margin:4px 0 0">Deine Drohne wurde aufgerüstet: ${esc(SKINS[r.i])}</p>`:''}
+  ${newB.length?`<div class="badges" style="margin-top:12px">${newB.map(b=>`<div class="badge on"><span class="medal">★</span><b>${esc(b.n)}</b><span class="muted">${esc(b.d)}</span></div>`).join('')}</div>`:''}
+  <p style="margin-top:14px">Dein Code zum Weitermachen:</p><div class="code">${encodeProgress()}</div><p class="muted small">Schreibe ihn auf. Das Programm speichert nichts.</p></div>
+  ${cp?`<div class="box cpbox"><b>${esc(cp.title)}${gate?'':' (schon freigegeben)'}</b><p style="margin:6px 0 10px">${gate?'Bevor es weitergeht: Melde dich kurz bei deiner Lehrkraft':'Die Lehrkraft hat diesen Checkpoint schon freigegeben'}${cp.draw==='pyr'?' und zeige ihr deine Zeichnung':''}.</p><button class="btn" id="cpGo">Zum Checkpoint</button></div>`:''}
+  <div class="box merk"><h3>Das hast du entdeckt</h3>${L.merk}</div>
+  <div class="row">${nextCore?`<button class="btn" id="nx" ${gate?'disabled title="Erst den Checkpoint bei der Lehrkraft abschließen"':''}>Weiter mit Level ${nextCore.id} →</button>`:''}${nextBonus?`<button class="btn ghost" id="nb" ${gate?'disabled':''}>Zusatz-Level ${nextBonus.id} (optional)</button>`:''}${st<3?'<button class="btn ghost" id="rp">Level wiederholen</button>':''}<button class="btn ghost" id="mn">Zentrale</button><button class="btn ghost" id="lg">Flugbuch</button></div></div>`;
+  const goAfter=()=>cp&&cp.final?showMenu():(nextCore?startLevel(LEVELS.indexOf(nextCore)):showMenu());
+  if($('#cpGo'))$('#cpGo').onclick=()=>showSubmit(cp,goAfter);
+  if($('#nx'))$('#nx').onclick=()=>startLevel(LEVELS.indexOf(nextCore));if($('#nb'))$('#nb').onclick=()=>startLevel(LEVELS.indexOf(nextBonus));
+  if(st<3)$('#rp').onclick=()=>startLevel(S.li);$('#mn').onclick=showMenu;$('#lg').onclick=showLog;
+  cv=null;scene=null;window.scrollTo(0,0);
+  let n=0;const tgt=xp,iv=setInterval(()=>{n=Math.min(tgt,n+Math.ceil(tgt/30));const e=$('#xpn');if(!e){clearInterval(iv);return;}e.textContent=n;if(n>=tgt)clearInterval(iv);},30);
+  {const k=$('#rkCv');if(k){const g=k.getContext('2d');g.fillStyle='#0f1c33';g.fillRect(0,0,150,96);drone(g,75,48,22,'#ffb020','#e9eff9');}}
+  confetti();sfx('star');
+  newB.forEach((b,i)=>setTimeout(()=>{toast('<b>Neues Abzeichen: '+esc(b.n)+'</b><br>'+esc(b.d));sfx('badge');},900+i*1300));
+  if(!beforeS&&secretOK()&&!S.master)setTimeout(()=>{toast('<b>Geheimer Skin freigeschaltet!</b><br>Die Hahn-Drohne wartet im Hangar auf dich.');sfx('badge');confetti();},900+newB.length*1300+800);
+  if(r.i>beforeR)setTimeout(()=>toast('<b>Rang aufgestiegen: '+esc(r.name)+'</b><br>Neue Drohne: '+esc(SKINS[r.i])),600);
+}
+/* ================= Aufgabentypen ================= */
+const RUN={};
+function diag(k,t){
+  const perms=[[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+  for(const m of perms){const q=m.map(j=>t[j]);if(!same(q,t)&&same(proj(q),k))return 'Das wäre der Punkt '+fp(q)+'. Die Koordinaten sind vertauscht, achte auf die Reihenfolge x₁, x₂, x₃.';}
+  if(same([2*t[1]-2*t[0],2*t[2]-2*t[0]],k)&&t[0]!==0)return 'Auf der x₁-Achse ist 1 LE nur eine Kästchen-Diagonale lang.';
+  for(let j=0;j<3;j++){const q=t.slice();q[j]=0;if(t[j]!==0&&same(proj(q),k))return 'Das ist der Punkt '+fp(q)+'. Die '+(j+1)+'. Koordinate fehlt noch.';}
+  for(let j=0;j<3;j++){const q=t.slice();q[j]=-q[j];if(t[j]!==0&&same(proj(q),k))return 'Achte auf das Vorzeichen der '+(j+1)+'. Koordinate.';}
+  return 'Das ist nicht der gesuchte Punkt. Gehe von O aus Schritt für Schritt: erst x₁, dann x₂, dann x₃.';
+}
+function autoTips(t){
+  const w=(v,pos,neg)=>v>=0?pos:neg;
+  return [`Starte im Ursprung O. Die x₁-Koordinate ${fmt(t[0])} heißt: ${Math.abs(t[0])} Schritte ${w(t[0],'nach links unten','nach rechts oben')} (jeder Schritt ist eine Kästchen-Diagonale).`,
+   `Danach ${fmt(Math.abs(t[1]))} LE ${w(t[1],'nach rechts','nach links')} (je LE 2 Kästchen) und ${fmt(Math.abs(t[2]))} LE ${w(t[2],'nach oben','nach unten')} (je LE 2 Kästchen).`];
+}
+RUN.plot=(T,c)=>{
+  let i=0;const placed=[],all=T.pts.map(q=>q.p).concat(T.from?[T.from]:[]);let help=false;
+  const ef=extFor(all);
+  const upd=()=>{const cur=T.pts[i],pts=[],segs=[],arrows=[];
+    if(T.from)pts.push({p:T.from,l:T.fromName||'P',c:'#c2255c'});
+    placed.forEach(q=>pts.push({p:q.p,l:q.n,kind:T.kind||null,c:'#c2255c'}));
+    if(T.poly){for(let j=1;j<placed.length;j++)segs.push({a:placed[j-1].p,b:placed[j].p,c:'#c2255c'});if(placed.length===T.pts.length&&placed.length>2)segs.push({a:placed[placed.length-1].p,b:placed[0].p,c:'#c2255c'});}
+    if(T.open){const ch=[[0,0,0],...placed.map(q=>q.p)];for(let j=1;j<ch.length;j++)segs.push({a:ch[j-1],b:ch[j],c:'#c2255c'});}
+    if(T.arrow&&placed.length)arrows.push({a:T.from,b:placed[0].p,c:'#c2255c',l:T.arrowL||''});
+    scene={dim:3,ext:ef.ext,neg:ef.neg,pts,segs,arrows,quaders:(help&&cur)?[{p:cur.p,o:T.from,path:true}]:[]};redraw();};
+  const prompt=()=>{const g=$('#goal');if(i<T.pts.length){const q=T.pts[i];g.hidden=false;g.innerHTML=q.txt||`Klicke auf den Bildpunkt von <b>${q.n}${fp(q.p)}</b>.`;}else g.hidden=true;};
+  $('#ctl').innerHTML=`<div class="chips"><button id="hl">Hilfslinien · kostet 1 ★</button></div>`;let paid=false;
+  $('#hl').onclick=e=>{if(!help&&!paid&&!c.done){paid=true;c.charge(1);sfx('tip');}help=!help;e.target.classList.toggle('on',help);upd();};
+  if(!c.tips.length||T.autoTips){c.tips=T.from?['Gehe von P aus die Schritte des Vektors: erst v₁ parallel zur x₁-Achse, dann v₂, dann v₃.']:autoTips(T.pts[0].p);}
+  clickH=k=>{const cur=T.pts[i];
+    if(same(k,proj(cur.p))){placed.push(cur);i++;upd();prompt();if(i>=T.pts.length)c.ok(T.why||'Alle Punkte sind richtig eingezeichnet.');}
+    else{const m=diag(k,cur.p);c.bad(`Klick bei Kästchen (${k[0]}|${k[1]}) für ${cur.n}${fp(cur.p)}`);c.fb(m,'bad');}};
+  upd();prompt();
+};
+function tolOk(v,a,tol){return isFinite(v)&&Math.abs(v-a)<=(tol||0.011);}
+RUN.enter=(T,c)=>{
+  scene=T.scene;let fails=0;
+  /* T.reveal: Bild erst nach 2 Fehlversuchen oder richtiger Antwort zeigen */
+  let revealed=!T.reveal;
+  const rev=()=>{if(revealed)return;revealed=true;const ph=$('#ph');if(ph)ph.remove();cv.style.display='';const tl=$('#tools');tl.hidden=false;const lg=document.querySelector('.stage .legend');if(lg)lg.hidden=false;scene=T.reveal;setMode('3d');};
+  if(T.reveal){scene=null;cv.style.display='none';const st=document.querySelector('.stage');st.querySelectorAll('.legend').forEach(x=>x.hidden=true);
+    const ph=document.createElement('div');ph.id='ph';ph.className='ph';ph.innerHTML='<b>Bild gesperrt</b><span>Es erscheint nach der richtigen Antwort oder nach zwei Fehlversuchen.</span>';st.appendChild(ph);}
+  $('#ctl').innerHTML=`<div class="fields">${T.fields.map((f,i)=>`<label class="fld">${f.l}<input id="f${i}" inputmode="decimal" autocomplete="off" spellcheck="false"></label>`).join('')}</div><div class="row" style="margin-top:10px"><button class="btn" id="chk">Prüfen</button><button class="btn ghost" id="sol" hidden>Lösung zeigen</button></div>${T.note?`<p class="muted" style="margin:8px 0 0;font-size:.85rem">${T.note}</p>`:''}`;
+  const check=()=>{if(c.done)return;
+    const vals=T.fields.map((f,i)=>parseNum($('#f'+i).value));
+    if(vals.some(v=>!isFinite(v))){c.fb('Bitte trage in jedes Feld eine Zahl ein (Dezimalkomma oder √ erlaubt).','bad');return;}
+    let ok=true;T.fields.forEach((f,i)=>{const g=tolOk(vals[i],f.a,f.tol);ok=ok&&g;$('#f'+i).className=g?'good':'bad';});
+    if(ok){rev();c.ok(T.why);}else{fails++;c.bad('Eingabe '+T.fields.map((f,i)=>f.l.replace(/<[^>]*>/g,'')+'='+$('#f'+i).value).join('; '));
+      c.fb(T.wrong||'Nicht ganz. Rot markierte Felder prüfen.','bad');if(fails>=2)rev();if(fails>=3)$('#sol').hidden=false;}};
+  $('#chk').onclick=check;app.querySelectorAll('.fld input').forEach(inp=>inp.onkeydown=e=>{if(e.key==='Enter')check();});
+  $('#sol').onclick=()=>{rev();S.tipLoss+=3;updHud();T.fields.forEach((f,i)=>{$('#f'+i).value=fmt(f.a);$('#f'+i).className='good';});c.ok('Hier die Lösung. '+(T.why||''));};
+};
+RUN.choice=(T,c)=>{
+  scene=T.scene||null;if(!scene){cv.style.display='none';}
+  $('#ctl').innerHTML=`<div class="opts">${T.opts.map((o,i)=>`<button class="opt" data-i="${i}">${o}</button>`).join('')}</div>`;
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(c.done)return;const i=+b.dataset.i;
+    if(i===T.a){b.classList.add('good');app.querySelectorAll('.opt').forEach(x=>x.disabled=true);c.ok(T.why);}
+    else{b.classList.add('bad');b.disabled=true;c.bad('Auswahl: '+b.textContent.replace(/<[^>]*>/g,'').slice(0,60));c.fb(T.hintWrong||'Das passt nicht. Überlege noch einmal.','bad');}});
+};
+RUN.classify=(T,c)=>{
+  let i=0;
+  const show=()=>{const it=T.items[i];const ef=extFor([it.p]);
+    scene={dim:3,ext:ef.ext,neg:ef.neg,pts:[{p:it.p,kind:'drone',l:'P'}],quaders:[{p:it.p,path:false}]};
+    const g=$('#goal');g.hidden=false;g.innerHTML=`Punkt ${i+1} von ${T.items.length}: <b>P${fp(it.p)}</b>`;c.fb('','');redraw();};
+  $('#ctl').innerHTML=`<div class="opts">${T.opts.map((o,j)=>`<button class="opt" data-i="${j}">${o}</button>`).join('')}</div>`;
+  app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{if(c.done)return;const it=T.items[i],j=+b.dataset.i;
+    if(j===it.a){i++;if(i>=T.items.length){$('#goal').hidden=true;c.ok(T.why);}else{sfx('ok');show();}}
+    else{c.bad(`P${fp(it.p)} als "${b.textContent}"`);c.fb('Schau auf die Koordinaten: Welche sind gleich 0?','bad');}});
+  show();
+};
+function stepper(host,labels,vals,lo,hi,on){
+  host.innerHTML=labels.map((l,i)=>`<label>${l}</label><div class="ctl"><button data-i="${i}" data-d="-1" aria-label="${l} kleiner">−</button><output id="so${i}">${fmt(vals[i])}</output><button data-i="${i}" data-d="1" aria-label="${l} größer">+</button></div>`).join('');
+  host.className='stepper';
+  host.querySelectorAll('button').forEach(b=>b.onclick=()=>{const i=+b.dataset.i,n=vals[i]+ +b.dataset.d;if(n<lo||n>hi)return;vals[i]=n;$('#so'+i).textContent=fmt(n);on();});
+}
+RUN.fly=(T,c)=>{
+  const pos=(T.start||[0,0,0]).slice(),ef=extFor([T.target]);let path=true;
+  $('#ctl').innerHTML=`<div id="st"></div><div class="readout" id="ro" style="margin-top:10px"></div><div class="chips" style="margin-top:8px"><button id="pt" class="on">Weg der Drohne zeigen</button></div>`;
+  const upd=()=>{scene={dim:3,ext:ef.ext,neg:ef.neg,pts:[{p:T.target,kind:'pad',l:T.padL||'Landeplatz'},{p:pos.slice(),kind:'drone',l:'Drohne'}],
+    quaders:[...(T.showTarget?[{p:T.target,path:false}]:[]),...(path?[{p:pos.slice(),path:true}]:[])]};
+    $('#ro').textContent='Drohne: '+fp(pos);redraw();
+    if(same(pos,T.target)&&!c.done)c.ok(`Gelandet. Der Landeplatz hat die Koordinaten ${fp(T.target)}.`);
+    else if(!c.done){const mism=[0,1,2].filter(j=>pos[j]===T.target[j]).length;c.fb(mism===0?'Noch nicht am Landeplatz. Der Weg der Drohne zeigt dir, welche Zahl in welche Richtung führt.':'Gut, bei mindestens einer Richtung stimmt es schon. Prüfe die anderen.','info');}};
+  stepper($('#st'),['x₁','x₂','x₃'],pos,T.lo??-1,T.hi??6,upd);
+  $('#pt').onclick=e=>{path=!path;e.target.classList.toggle('on',path);upd();};
+  upd();
+};
+const MIRRORS=[['am Ursprung',p=>p.map(x=>-x)],['an der x₁-Achse',p=>[p[0],-p[1],-p[2]]],['an der x₂-Achse',p=>[-p[0],p[1],-p[2]]],['an der x₃-Achse',p=>[-p[0],-p[1],p[2]]],
+  ['an der x₁x₂-Ebene',p=>[p[0],p[1],-p[2]]],['an der x₁x₃-Ebene',p=>[p[0],-p[1],p[2]]],['an der x₂x₃-Ebene',p=>[-p[0],p[1],p[2]]]];
+RUN.lab=(T,c)=>{
+  const pos=(T.start||[2,3,2]).slice();let mi=0;const tried=new Set(),found=new Set();
+  const ef={ext:[4,4,4],neg:[4,4,4]};
+  $('#ctl').innerHTML=`<div id="st"></div><div class="readout" id="ro" style="margin-top:10px"></div>${T.kind==='mirror'?'<div class="chips" id="mc" style="margin-top:8px"></div>':''}<ul class="check" id="ck" style="margin-top:8px"></ul>`;
+  const upd=()=>{
+    if(T.kind==='pos'){const cl=classify(pos);found.add(cl.k);
+      scene={dim:3,ext:ef.ext,neg:ef.neg,pts:[{p:pos.slice(),kind:'drone',l:'Drohne'}],quaders:[{p:pos.slice(),path:true}]};
+      $('#ro').innerHTML=`${fp(pos)}<br><span style="font-weight:500;font-size:.9rem">Die Drohne ist ${cl.t}.</span>`;
+      $('#ck').innerHTML=`<li class="${found.has('axis')?'y':''}">Bringe die Drohne auf eine Koordinatenachse.</li><li class="${found.has('plane')?'y':''}">Bringe sie in eine Koordinatenebene, aber nicht auf eine Achse.</li>`;
+      if(found.has('axis')&&found.has('plane')&&!c.done)c.ok('Gut beobachtet. Schau dir an, welche Koordinaten bei Achse und Ebene gleich 0 sind.');
+    }else{tried.add(mi);const q=MIRRORS[mi][1](pos);
+      scene={dim:3,ext:ef.ext,neg:ef.neg,pts:[{p:pos.slice(),kind:'drone',l:'P'},{p:q,kind:'ghost',l:'P′'}],segs:[{a:pos.slice(),b:q,dash:true,c:'#0b7285',w:2}],quaders:[]};
+      $('#ro').innerHTML=`P ${fp(pos)}<br>P′ ${fp(q)}`;
+      $('#ck').innerHTML=`<li class="${tried.size>=4?'y':''}">Probiere mindestens 4 verschiedene Spiegelungen aus (${Math.min(4,tried.size)} von 4).</li>`;
+      if(tried.size>=4&&!c.done)c.ok('Vergleiche für jede Spiegelung die Koordinaten von P und P′. Was ändert sich, was bleibt gleich?');}
+    redraw();};
+  stepper($('#st'),['x₁','x₂','x₃'],pos,-4,4,upd);
+  if(T.kind==='mirror'){$('#mc').innerHTML=MIRRORS.map((m,i)=>`<button data-i="${i}" class="${i===0?'on':''}">${m[0]}</button>`).join('');
+    app.querySelectorAll('#mc button').forEach(b=>b.onclick=()=>{mi=+b.dataset.i;app.querySelectorAll('#mc button').forEach(x=>x.classList.toggle('on',x===b));upd();});}
+  upd();
+};
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy,t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);}
+RUN.arrows=(T,c)=>{
+  const picked=new Set(),need=T.same;let hl=-1;
+  const upd=()=>{scene={dim:2,pts:[],arrows:T.arrows.map((a,i)=>({a:a.a,b:a.b,hl:false,c:i===T.ref?'#e8590c':picked.has(i)?'#2b8a3e':'#7a8699',w:i===T.ref||picked.has(i)?4:2.5,l:i===T.ref?'Befehl':(picked.has(i)?'✓':'')}))};redraw();};
+  $('#ctl').innerHTML=`<p class="muted" style="margin:0">Gefunden: <b id="gf">0</b> von ${need.length}</p>`;
+  clickH=k=>{const m=cv._v;let best=-1,bd=0.6;
+    const pt=cv._raw;
+    T.arrows.forEach((a,i)=>{const d=segDist(pt,a.a,a.b);if(d<bd){bd=d;best=i;}});
+    if(best<0||best===T.ref||picked.has(best))return;
+    if(need.includes(best)){picked.add(best);$('#gf').textContent=picked.size;upd();if(picked.size===need.length)c.ok(T.why);else c.fb('Richtig, dieser Pfeil gehört zum selben Befehl.','ok');}
+    else{const r=T.arrows[T.ref],a=T.arrows[best],vr=sub(r.b,r.a),va=sub(a.b,a.a);let why='Dieser Pfeil gehört nicht dazu.';
+      const lr=Math.hypot(...vr),la=Math.hypot(...va),cr=vr[0]*va[1]-vr[1]*va[0],dt=vr[0]*va[0]+vr[1]*va[1];
+      if(Math.abs(cr)<1e-9&&dt<0&&Math.abs(lr-la)<1e-9)why='Gleiche Länge und parallel, aber entgegengesetzt orientiert. Das ist ein anderer Befehl.';
+      else if(Math.abs(cr)<1e-9&&dt>0)why='Gleiche Richtung, aber die Länge ist anders.';
+      else if(Math.abs(lr-la)<1e-9)why='Gleiche Länge, aber die Richtung ist anders.';
+      c.bad('Pfeil '+(best+1)+' gewählt');c.fb(why,'bad');}};
+  upd();
+};
+/* ================= Grafiken für das Merkheft (SVG, helle und dunkle Umgebung) ================= */
+const FAX=['#e8590c','#2f9e44','#1c7ed6'];
+function fig(spec,cap){
+  const dim=spec.dim||3,cell=dim===3?13:18,o=[];let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  const P=p=>{const v=dim===3?[2*p[1]-p[0],2*p[2]-p[0]]:[p[0],p[1]];return [v[0]*cell,-v[1]*cell];};
+  const add=(x,y,m=0)=>{x0=Math.min(x0,x-m);x1=Math.max(x1,x+m);y0=Math.min(y0,y-m);y1=Math.max(y1,y+m);};
+  const f=n=>Math.round(n*10)/10;
+  const head=(a,b,c,sz=6)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L,px=-uy,py=ux;
+    return `<polygon points="${f(b[0])},${f(b[1])} ${f(b[0]-ux*sz+px*sz*.45)},${f(b[1]-uy*sz+py*sz*.45)} ${f(b[0]-ux*sz-px*sz*.45)},${f(b[1]-uy*sz-py*sz*.45)}" fill="${c}"/>`;};
+  const txt=(x,y,s,o2={})=>{add(x,y,(s.length*3.6)+4);return `<text x="${f(x)}" y="${f(y)}" font-size="${o2.fs||11}" fill="${o2.c||'currentColor'}" text-anchor="${o2.a||'middle'}"${o2.b?' font-weight="700"':''}>${s}</text>`;};
+  const vlab=(x,y,s,c)=>{const w=s.length*6.4;add(x,y-12,w/2+3);return txt(x,y,s,{c,b:1})+`<path d="M${f(x-w/2)} ${f(y-12)} h${f(w)} m-3 -2 l3 2 l-3 2" fill="none" stroke="${c||'currentColor'}" stroke-width="1.1" stroke-linecap="round"/>`;};
+  if(spec.polys)spec.polys.forEach(pg=>{const pts=pg.pts.map(P);pts.forEach(q=>add(q[0],q[1]));o.push(`<polygon points="${pts.map(q=>f(q[0])+','+f(q[1])).join(' ')}" fill="${pg.c||'currentColor'}" fill-opacity=".16" stroke="${pg.c||'currentColor'}" stroke-width="1.2" stroke-opacity=".8"/>`);});
+  /* Achsen */
+  const ext=spec.ext||(dim===3?[4,4,4]:[5,4]),neg=spec.neg||(dim===3?[0,0,0]:[0,0]),nm=spec.axn||(dim===3?['x₁','x₂','x₃']:['x₁','x₂']);
+  if(!spec.noAxes)for(let i=0;i<(dim===3?3:2);i++){const a=[0,0,0],b=[0,0,0],c=[0,0,0];a[i]=-neg[i];b[i]=ext[i];c[i]=ext[i]+.55;
+    const A=P(a),B=P(b),C=P(c);add(A[0],A[1]);add(C[0],C[1],8);
+    o.push(`<line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(B[0])}" y2="${f(B[1])}" stroke="${FAX[i]}" stroke-width="1.6"/>`+head(A,B,FAX[i],6));
+    o.push(txt(C[0]+(i===0&&dim===3?-4:0),C[1]+(i===2&&dim===3?-3:3),nm[i],{c:FAX[i],b:1}));
+    for(let k=1;k<=ext[i];k++){const t=[0,0,0];t[i]=k;const T=P(t);o.push(`<circle cx="${f(T[0])}" cy="${f(T[1])}" r="1.2" fill="${FAX[i]}"/>`);}}
+  if(!spec.noAxes){const O=P([0,0,0]);o.push(txt(O[0]+(dim===3?8:-7),O[1]+11,'O',{fs:10}));}
+  (spec.segs||[]).forEach(s=>{const A=P(s.a),B=P(s.b),c=s.c||'currentColor';add(A[0],A[1]);add(B[0],B[1]);
+    o.push(`<line x1="${f(A[0])}" y1="${f(A[1])}" x2="${f(B[0])}" y2="${f(B[1])}" stroke="${c}" stroke-width="${s.w||1.6}"${s.dash?' stroke-dasharray="4 3"':''}${s.faint?' stroke-opacity=".45"':''}/>`+(s.arrow?head(A,B,c,7):''));
+    if(s.l){const mx=(A[0]+B[0])/2+(s.lo?s.lo[0]:0),my=(A[1]+B[1])/2+(s.lo?s.lo[1]:-5);o.push(s.vec?vlab(mx,my,s.l,c):txt(mx,my,s.l,{c,fs:10,b:1}));}});
+  (spec.pts||[]).forEach(q=>{const A=P(q.p);add(A[0],A[1],3);o.push(`<circle cx="${f(A[0])}" cy="${f(A[1])}" r="3" fill="${q.c||'#e64980'}"/>`);
+    if(q.l)o.push(txt(A[0]+(q.pos?q.pos[0]:8),A[1]+(q.pos?q.pos[1]:-6),q.l,{c:q.c||'#e64980',a:'middle',b:1}));});
+  (spec.notes||[]).forEach(n=>{const A=P(n.p);o.push(txt(A[0],A[1],n.t,{fs:10,c:n.c}));});
+  const m=14,vx=f(x0-m),vy=f(y0-m),vw=f(x1-x0+2*m),vh=f(y1-y0+2*m);
+  return `<figure class="mfig" style="max-width:${Math.min(Math.round(vw*1.25),330)}px"><svg viewBox="${vx} ${vy} ${vw} ${vh}" xmlns="http://www.w3.org/2000/svg" role="img">${o.join('')}</svg>${cap?`<figcaption>${cap}</figcaption>`:''}</figure>`;
+}
+const figs=(...a)=>'<div class="mfigs">'+a.join('')+'</div>';
+const cuboid=(p,faint=true)=>{const [a,b,c]=p,V=[[0,0,0],[a,0,0],[a,b,0],[0,b,0],[0,0,c],[a,0,c],[a,b,c],[0,b,c]];
+  return [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]].map(([i,j])=>({a:V[i],b:V[j],dash:true,faint,w:1}));};
+const stepPath=(p,labs)=>[{a:[0,0,0],b:[p[0],0,0],c:FAX[0],dash:true,w:2,l:labs&&labs[0]},{a:[p[0],0,0],b:[p[0],p[1],0],c:FAX[1],dash:true,w:2,l:labs&&labs[1]},{a:[p[0],p[1],0],b:p,c:FAX[2],dash:true,w:2,l:labs&&labs[2]}];
+/* ================= Level-Inhalte ================= */
+const WORLD_SUB={'Flugplatz':'Das 3D-Koordinatensystem und Punkte im Raum','Flugbefehle':'Vektorbegriff, Spaltenvektor, Repräsentant und Ortsvektor','Reichweite':'Betrag eines Vektors und Kantenlängen'};
+const scP=(p,l='P',path=true)=>{const e=extFor([p]);return {dim:3,ext:e.ext,neg:e.neg,pts:[{p,kind:'drone',l}],quaders:[{p,path}]};};
+const scM=(p,q)=>{const e=extFor([p,q]);return {dim:3,ext:e.ext,neg:e.neg,pts:[{p,kind:'drone',l:'P'},{p:q,kind:'ghost',l:'P′'}],segs:[{a:p,b:q,dash:true,c:'#0b7285',w:2}],quaders:[]};};
+const scA=(a,b,o={})=>{const e=extFor([a,b]),pts=[];if(o.na)pts.push({p:a,l:o.na,c:'#c2255c'});if(o.nb)pts.push({p:b,l:o.nb,c:'#c2255c'});
+  (o.ex||[]).forEach(x=>pts.push(x));
+  return {dim:3,ext:e.ext,neg:e.neg,pts,arrows:[{a,b,c:'#8a3ffc',l:o.l||''}],quaders:o.q===false?[]:[{p:b,o:a,path:o.path!==false}],segs:o.segs||[]};};
+const scPoly=(P,names,closed=true)=>{const e=extFor(P);const segs=[];for(let i=1;i<P.length;i++)segs.push({a:P[i-1],b:P[i],c:'#c2255c'});if(closed)segs.push({a:P[P.length-1],b:P[0],c:'#c2255c'});
+  return {dim:3,ext:e.ext,neg:e.neg,pts:P.map((p,i)=>({p,l:names[i],c:'#c2255c'})),segs};};
+const F3=(L,a,tol)=>[0,1,2].map(i=>({l:L[i],a:a[i],tol}));
+const REP2=[[1,1,4,3],[6,0,9,2],[0,5,3,7],[7,5,10,7],[11,8,8,6],[4,9,7,9],[4,5,10,9],[9,4,11,7]].map(r=>({a:[r[0],r[1]],b:[r[2],r[3]]}));
+const REP2b=[[6,2,4,5],[9,1,7,4],[3,0,1,3],[11,6,9,9],[2,8,4,5],[8,8,5,6],[10,3,6,9]].map(r=>({a:[r[0],r[1]],b:[r[2],r[3]]}));
+const MN=MIRRORS.map(m=>m[0]);
+
+const LEVELS=[
+{id:1,world:'Flugplatz',title:'Erster Flug',sub:'Drohne steuern und das Koordinatensystem entdecken',
+ story:'<p>Willkommen bei AeroVermessung. Deine Drohne startet im Ursprung O der Landebasis. Mit drei Reglern steuerst du sie durch den Raum. Dein erster Auftrag: Lande auf dem roten Landeplatz. Finde selbst heraus, wofür die drei Zahlen stehen.</p>',
+ tasks:[
+  {t:'fly',target:[3,2,2],showTarget:true,text:'Fliege zum <b>Landeplatz</b> (roter Kreis). Die gestrichelten Linien zeigen den Quader um den Landeplatz. Beobachte, was jeder Regler bewirkt.',
+   tips:['Drücke bei jedem Regler einmal auf +. Der farbige Weg zeigt, in welche Richtung die Drohne fliegt.','Zähle am Quader: Wie viele Schritte entlang jeder Farbe führen von O zum Landeplatz?']},
+  {t:'fly',target:[1,4,3],showTarget:true,text:'Zweiter Landeplatz. Diesmal ohne Vorgabe, wie viele Schritte du brauchst.',tips:['Jede Achse hat eine eigene Farbe. Der Weg der Drohne nutzt dieselben Farben.']},
+  {t:'fly',target:[4,1,2],showTarget:false,text:'Der Landeplatz ist jetzt ohne Quader eingezeichnet. Schaffst du die Landung trotzdem?',tips:['Probiere und beobachte den Weg der Drohne. Die Drohne meldet ihre Zahlen in der Anzeige.']},
+  {t:'choice',text:'Was bewirken die drei Regler? Wähle die richtige Aussage.',opts:['x₁ steuert die Höhe, x₃ die Bewegung nach vorn.','x₁ führt auf der x₁-Achse zu dir hin (im Bild nach links unten), x₂ führt nach rechts, x₃ nach oben.','Alle drei Regler bewegen die Drohne nach oben.','x₂ führt nach oben, x₃ nach rechts.'],a:1,why:'Genau. Die Koordinaten (x₁ | x₂ | x₃) sind drei Schritte entlang der Achsen.'},
+  {t:'choice',text:'Die x₁-Achse sieht im Bild kürzer aus als die anderen Achsen. Warum?',opts:['Die x₁-Achse ist in Wirklichkeit kürzer.','Sie zeigt auf dich zu. Im Schrägbild wird sie schräg und verkürzt gezeichnet: 1 LE entspricht einer Kästchen-Diagonale.','Die Drohne fliegt in x₁-Richtung langsamer.'],a:1,why:'Richtig. Das ist die Zeichenregel des Schrägbilds, damit der Raum auf Papier „räumlich“ wirkt.'}],
+ merk:'<ul><li>Das 3D-Koordinatensystem hat drei zueinander senkrechte Achsen x₁, x₂, x₃ mit dem Ursprung O(0 | 0 | 0).</li><li>Ein Punkt P(x₁ | x₂ | x₃) liegt dort, wo man nach x₁, x₂ und x₃ Schritten entlang der Achsen ankommt.</li><li>Schrägbild: x₁-Achse unter 45° nach links unten, 1 LE = 1 Kästchen-Diagonale. x₂ nach rechts und x₃ nach oben, jeweils 1 LE = 2 Kästchen.</li></ul>'},
+
+{id:2,world:'Flugplatz',title:'Landeplätze zeichnen',sub:'Punkte im Schrägbild zeichnen',
+ story:'<p>Die Firma plant neue Landeplätze. Du bekommst nur Koordinaten und zeichnest die Punkte in das Schrägbild ein. Klicke auf den passenden Kästchen-Schnittpunkt. Bei einem Fehler sagt dir das Programm, was vermutlich schiefging.</p>',
+ tasks:[
+  {t:'plot',text:'Zeichne den Landeplatz A ein.',pts:[{n:'A',p:[3,2,1]}]},
+  {t:'plot',text:'Zeichne die Landeplätze B und C ein.',pts:[{n:'B',p:[2,4,3]},{n:'C',p:[4,1,3]}]},
+  {t:'plot',text:'Jetzt mit negativen Koordinaten. Negative Werte laufen entgegen der Pfeilrichtung der Achse.',pts:[{n:'D',p:[-2,3,2]},{n:'E',p:[3,-2,1]}]}],
+ merk:'<ul><li>Punkt im Schrägbild zeichnen: Von O aus x₁ Schritte (Kästchen-Diagonalen) auf der x₁-Achse gehen, dann x₂ LE parallel zur x₂-Achse, dann x₃ LE parallel zur x₃-Achse.</li><li>Negative Koordinaten laufen in die Gegenrichtung der Achse.</li><li>Auf die Reihenfolge x₁, x₂, x₃ achten.</li></ul>'},
+
+{id:3,world:'Flugplatz',title:'Position melden',sub:'Koordinaten aus dem Schrägbild ablesen',
+ story:'<p>Der Funk ist ausgefallen. Die Drohne ist nur noch als Bild sichtbar. Lies ihre Koordinaten aus dem Schrägbild ab. Der Quader um den Punkt hilft dir beim Zählen.</p>',
+ tasks:[
+  {t:'enter',text:'Lies die Koordinaten der Drohne ab. Der farbige Weg zeigt die Schritte.',scene:scP([3,4,2]),fields:F3(['x₁','x₂','x₃'],[3,4,2]),wrong:'Zähle die Schritte: x₁ in Kästchen-Diagonalen, x₂ und x₃ in Doppelkästchen.',tips:['Der orangefarbene Abschnitt liegt auf der x₁-Achse. Zähle seine Diagonalen.']},
+  {t:'enter',text:'Diesmal ohne farbigen Weg. Nur der Quader ist gestrichelt.',scene:scP([4,1,5],'P',false),fields:F3(['x₁','x₂','x₃'],[4,1,5]),wrong:'Folge den Kanten des Quaders von O aus bis zur Drohne.',tips:['Von O aus gibt es drei Kanten, die auf den Achsen liegen. Wie lang ist jede?']},
+  {t:'enter',text:'Und jetzt eine Drohne mit einer negativen Koordinate.',scene:scP([2,-3,3],'P',false),fields:F3(['x₁','x₂','x₃'],[2,-3,3]),wrong:'Eine Koordinate ist negativ. Welche Achse wird in Gegenrichtung durchlaufen?',tips:['Die Drohne liegt links von der x₃-Achse. Das bedeutet, x₂ ist negativ.']}],
+ merk:'<ul><li>Koordinaten ablesen: Den Quader mit O als Ecke betrachten und die Kantenlängen auf den drei Achsen zählen.</li><li>Eine Drohne links der x₃-Achse hat negatives x₂, unterhalb der x₁x₂-Ebene negatives x₃.</li></ul>'},
+
+{id:4,world:'Flugplatz',title:'Besondere Lage',sub:'Punkte auf Achsen und in Koordinatenebenen',
+ story:'<p>In der Lagerhalle gibt es Sperrzonen: Der Boden ist die x₁x₂-Ebene, die Seitenwände sind die anderen Koordinatenebenen. Entdecke zuerst im Flugsimulator, was die Koordinaten verraten, wenn die Drohne auf einer Achse oder in einer Ebene liegt.</p>',
+ tasks:[
+  {t:'lab',kind:'pos',start:[2,3,2],text:'<b>Labor:</b> Steuere die Drohne. Die Anzeige sagt dir, wo sie gerade liegt. Beobachte die Koordinaten.',tips:['Wenn zwei Regler auf 0 stehen, liegt die Drohne auf einer Achse.','Mit nur einem Regler auf 0 liegt sie in einer Ebene.']},
+  {t:'classify',text:'Wo liegen die Punkte? Wähle für jeden Punkt die genaue Lage.',opts:['Auf der x₁-Achse','Auf der x₂-Achse','Auf der x₃-Achse','In der x₁x₂-Ebene','In der x₁x₃-Ebene','In der x₂x₃-Ebene','Keine besondere Lage'],
+   items:[{p:[0,4,0],a:1},{p:[3,0,2],a:4},{p:[0,0,-2],a:2},{p:[2,5,0],a:3},{p:[0,-3,4],a:5},{p:[-4,0,0],a:0},{p:[1,2,3],a:6}],why:'Alle sieben Punkte richtig zugeordnet.'},
+  {t:'enter',text:'Eine Drohne fliegt in der x₁x₃-Ebene und hat x₁ = 4 und x₃ = 3. Wie lautet ihre x₂-Koordinate?',fields:[{l:'x₂',a:0}],why:'In der x₁x₃-Ebene ist x₂ = 0.'},
+  {t:'enter',text:'Eine Drohne liegt auf der x₂-Achse. Gib die Koordinaten x₁ und x₃ an.',fields:[{l:'x₁',a:0},{l:'x₃',a:0}],why:'Auf der x₂-Achse sind x₁ und x₃ gleich 0.'}],
+ merk:'<ul><li>Punkt auf einer Achse: zwei Koordinaten sind 0, z. B. P(0 | 4 | 0) liegt auf der x₂-Achse.</li><li>Punkt in einer Koordinatenebene: eine Koordinate ist 0, z. B. P(3 | 0 | 2) liegt in der x₁x₃-Ebene.</li><li>Eine Koordinatenebene wird nach den beiden Achsen benannt, die in ihr liegen. In der x₁x₃-Ebene ist also x₂ = 0, und nur x₁ und x₃ können von 0 verschieden sein.</li></ul>'+figs(fig({polys:[{pts:[[0,0,0],[4,0,0],[4,0,3],[0,0,3]],c:'#845ef7'}],pts:[{p:[3,0,2],l:'Q(3 | 0 | 2)',pos:[0,-8]},{p:[0,3,0],l:'R(0 | 3 | 0)',pos:[4,14]}]},'Q liegt in der x₁x₃-Ebene (x₂ = 0), R auf der x₂-Achse (x₁ = x₃ = 0).'))},
+
+{id:5,world:'Flugplatz',title:'Flugroute',sub:'Polygone im Schrägbild zeichnen',
+ story:'<p>Die Drohne soll ein Gelände abfliegen. Die Route besteht aus mehreren Eckpunkten, die der Reihe nach verbunden werden. Zeichne die Polygone ein.</p>',
+ tasks:[
+  {t:'plot',poly:true,text:'Zeichne das Dreieck ABC. Die Punkte werden automatisch verbunden.',pts:[{n:'A',p:[4,0,0]},{n:'B',p:[0,4,0]},{n:'C',p:[0,0,4]}]},
+  {t:'plot',poly:true,text:'Zeichne die rechteckige Landefläche ABCD.',pts:[{n:'A',p:[4,1,2]},{n:'B',p:[4,5,2]},{n:'C',p:[0,5,2]},{n:'D',p:[0,1,2]}]},
+  {t:'choice',scene:scPoly([[4,1,2],[4,5,2],[0,5,2],[0,1,2]],['A','B','C','D']),text:'Was haben die Punkte A, B, C, D der Landefläche gemeinsam?',opts:['Alle haben x₁ = 4.','Alle haben x₃ = 2. Die Fläche liegt parallel zur x₁x₂-Ebene, 2 LE darüber.','Alle liegen auf der x₂-Achse.','Es gibt keine Gemeinsamkeit.'],a:1,why:'Genau. Eine gleiche Koordinate bedeutet: Die Punkte liegen in einer Ebene parallel zu einer Koordinatenebene.'}],
+ merk:'<ul><li>Ein Polygon zeichnet man, indem man alle Eckpunkte einzeichnet und der Reihe nach verbindet.</li><li>Haben alle Punkte dieselbe Koordinate (z. B. x₃ = 2), liegt die Figur in einer Ebene parallel zu einer Koordinatenebene.</li></ul>'},
+
+{id:6,world:'Flugplatz',title:'Zwillingsdrohne',sub:'Symmetrische Lage von Punkten',
+ story:'<p>Zu jeder Drohne P fliegt eine Zwillingsdrohne P′ spiegelbildlich mit. Sie spiegelt am Ursprung, an einer Achse oder an einer Ebene. Probiere im Labor aus, wie die Koordinaten von P′ zu P gehören.</p>',
+ tasks:[
+  {t:'lab',kind:'mirror',start:[1,3,2],text:'<b>Labor:</b> Wähle eine Spiegelung, bewege P und vergleiche die Koordinaten von P und P′.',tips:['Bei der Spiegelung an einer Ebene wechselt nur eine Koordinate das Vorzeichen.','Vergleiche: Welche Koordinaten bleiben bei der Achsenspiegelung gleich?']},
+  {t:'enter',text:'P(3 | 2 | 4) wird an der x₁x₂-Ebene gespiegelt. Gib P′ an.',reveal:scM([3,2,4],[3,2,-4]),fields:F3(['x₁','x₂','x₃'],[3,2,-4]),why:'Bei der Spiegelung an der x₁x₂-Ebene ändert sich nur x₃.'},
+  {t:'enter',text:'P(−2 | 3 | 1) wird am Ursprung gespiegelt. Gib P′ an.',reveal:scM([-2,3,1],[2,-3,-1]),fields:F3(['x₁','x₂','x₃'],[2,-3,-1]),why:'Spiegelung am Ursprung: Alle Vorzeichen wechseln.'},
+  {t:'enter',text:'P(3 | −1 | 2) wird an der x₂-Achse gespiegelt. Gib P′ an.',reveal:scM([3,-1,2],[-3,-1,-2]),fields:F3(['x₁','x₂','x₃'],[-3,-1,-2]),why:'Bei der Spiegelung an der x₂-Achse bleibt x₂ gleich, die beiden anderen wechseln das Vorzeichen.'},
+  {t:'choice',text:'Zwei Drohnen: P(2 | −1 | 3) und P′(2 | 1 | 3). Woran sind sie gespiegelt?',opts:MN.map(n=>'P′ entsteht durch Spiegelung '+n),a:5,why:'Nur x₂ wechselt das Vorzeichen: Spiegelung an der x₁x₃-Ebene.'}],
+ merk:'<ul><li>Spiegelung am Ursprung: alle drei Vorzeichen wechseln. Beispiel: P(2 | 3 | 2) wird zu P′(−2 | −3 | −2).</li><li>Spiegelung an einer Achse: Die Koordinate dieser Achse bleibt, die beiden anderen wechseln das Vorzeichen. Beispiele für P(2 | 3 | 2): an der x₁-Achse P′(2 | −3 | −2), an der x₂-Achse P′(−2 | 3 | −2), an der x₃-Achse P′(−2 | −3 | 2).</li><li>Spiegelung an einer Koordinatenebene: Nur die Koordinate wechselt das Vorzeichen, die in der Ebene fehlt (x₁x₂-Ebene: x₃). Beispiele für P(2 | 3 | 2): an der x₁x₂-Ebene P′(2 | 3 | −2), an der x₁x₃-Ebene P′(2 | −3 | 2), an der x₂x₃-Ebene P′(−2 | 3 | 2).</li></ul>'},
+
+{id:7,world:'Flugbefehle',title:'Gleicher Befehl',sub:'Pfeile, Pfeilklassen und der Vektorbegriff',
+ story:'<p>Ein Flugbefehl lautet: „Fliege 3 nach rechts und 2 nach oben.“ Mehrere Drohnen starten an verschiedenen Orten. Welche Pfeile zeigen genau diesen Befehl? Klicke alle Pfeile an, die dasselbe bewirken wie der orange Befehlspfeil.</p>',
+ tasks:[
+  {t:'arrows',dim:2,text:'Klicke alle Pfeile an, die denselben Flugbefehl darstellen wie der orange Pfeil.',arrows:REP2,ref:0,same:[1,2,3],why:'Gefunden. Gleiche Länge, gleiche Richtung, gleiche Orientierung: Der Startpunkt spielt keine Rolle.'},
+  {t:'arrows',dim:2,text:'Noch einmal, diesmal mit einem Befehl nach links oben.',arrows:REP2b,ref:0,same:[1,2,3],why:'Richtig. Beachte die Orientierung: ein Pfeil in Gegenrichtung ist ein anderer Befehl.'},
+  {t:'choice',text:'Was legt einen Flugbefehl fest?',opts:['Nur die Länge des Pfeils.','Länge, Richtung und Orientierung, aber nicht der Startpunkt.','Startpunkt und Endpunkt.','Nur die Richtung.'],a:1,why:'Genau. Alle Pfeile mit gleicher Länge, Richtung und Orientierung stellen denselben Befehl dar.'},
+  {t:'choice',text:'Wie nennt man die Menge aller Pfeile mit gleicher Länge, Richtung und Orientierung?',opts:['Punkt','Vektor','Gerade','Betrag'],a:1,why:'Das ist ein Vektor. Jeder einzelne Pfeil heißt Repräsentant des Vektors.'}],
+ merk:'<ul><li>Ein Vektor ist die Menge aller Pfeile mit gleicher Länge, Richtung und Orientierung.</li><li>Schreibweise: Vektoren bezeichnet man mit einem Kleinbuchstaben und einem Pfeil darüber, zum Beispiel a⃗ oder v⃗. Der Vektor vom Punkt A zum Punkt B heißt AB⃗.</li><li>Jeder einzelne Pfeil dieser Menge heißt Repräsentant des Vektors.</li><li>Ein Vektor ist unabhängig vom Startpunkt. Ein Punkt dagegen hat einen festen Ort.</li></ul>'+figs(fig({dim:2,ext:[8,5],segs:[{a:[1,1],b:[4,3],arrow:1,c:'#e8590c',l:'a',vec:1,lo:[-8,-6]},{a:[4,0],b:[7,2],arrow:1,c:'#7048e8'},{a:[0,3],b:[3,5],arrow:1,c:'#7048e8'}]},'Alle drei Pfeile haben gleiche Länge, Richtung und Orientierung: Sie sind Repräsentanten desselben Vektors a⃗.'))},
+
+{id:8,world:'Flugbefehle',title:'Befehl als Spaltenvektor',sub:'Spaltenvektor ablesen und Repräsentanten zeichnen',
+ story:'<p>Ein Flugbefehl im Raum braucht drei Zahlen: Schritte in x₁-, x₂- und x₃-Richtung. Man schreibt sie als Spalte. Du liest solche Befehle aus Pfeilen ab und zeichnest selbst Pfeile.</p>',
+ tasks:[
+  {t:'enter',text:'Die Drohne fliegt von A nach B. Lies den Flugbefehl als Spaltenvektor ab: Schritte in x₁, x₂, x₃.',scene:scA([1,1,1],[4,3,2],{na:'A',nb:'B',l:'v'}),fields:F3(['v₁','v₂','v₃'],[3,2,1]),wrong:'Zähle am Quader entlang der drei Achsenrichtungen. Für x₁ zählst du Kästchen-Diagonalen.',tips:['Die farbigen Abschnitte sind parallel zu den Achsen. Wie viele LE sind es jeweils?']},
+  {t:'enter',text:'Dieser Befehl führt nach hinten, links und nach unten. Lies ihn ab.',scene:scA([3,4,3],[1,1,1],{na:'A',nb:'B',l:'w'}),fields:F3(['w₁','w₂','w₃'],[-2,-3,-2]),wrong:'Richtung gegen die Achsenrichtung bedeutet ein negatives Vorzeichen.',tips:['Von A nach B geht es auf allen drei Achsen gegen die Pfeilrichtung.']},
+  {t:'plot',from:[1,1,3],fromName:'P',arrow:true,arrowL:'v',text:'Zeichne einen Repräsentanten von v⃗ = '+vc([2,3,-1])+' mit Anfangspunkt P(1 | 1 | 3). Klicke auf den Endpunkt Q.',pts:[{n:'Q',p:[3,4,2],txt:'Klicke auf den Endpunkt <b>Q</b> des Pfeils von P aus.'}],tips:['Gehe von P aus 2 Schritte in x₁-Richtung, dann 3 LE in x₂-Richtung, dann 1 LE nach unten.']},
+  {t:'plot',from:[0,2,1],fromName:'P',arrow:true,arrowL:'u',text:'Zeichne einen Repräsentanten von u⃗ = '+vc([4,-1,2])+' mit Anfangspunkt P(0 | 2 | 1).',pts:[{n:'Q',p:[4,1,3],txt:'Klicke auf den Endpunkt <b>Q</b> des Pfeils von P aus.'}],tips:['x₁ = 4 bedeutet 4 Diagonalen, x₂ = −1 einen Schritt (2 Kästchen) nach links.']},
+  {t:'choice',text:'Pfeil 1 geht von (0 | 0 | 0) nach (2 | 1 | 3). Pfeil 2 geht von (1 | 1 | 1) nach (3 | 2 | 4). Was gilt?',opts:['Es sind zwei verschiedene Vektoren, weil Start- und Endpunkt verschieden sind.','Es sind zwei Repräsentanten desselben Vektors '+vc([2,1,3])+'.','Es sind Vektoren mit gleichem Betrag, aber verschiedener Richtung.'],a:1,why:'Beide Pfeile haben dieselben Schritte (2 | 1 | 3).'}],
+ merk:'<ul><li>Ein Vektor v⃗ wird durch einen Spaltenvektor beschrieben: '+vc(['x₁','x₂','x₃'])+'. Die Zahlen sind die Schritte in x₁-, x₂-, x₃-Richtung.</li><li>In der Ebene (2D) hat der Spaltenvektor nur zwei Einträge: '+vc(['x₁','x₂'])+'. Die Zahlen sind die Schritte in x₁- und x₂-Richtung, zum Beispiel '+vc([3,2])+' für „3 nach rechts, 2 nach oben“.</li><li>Einen Repräsentanten zeichnet man ab einem beliebigen Anfangspunkt, indem man die Schritte nacheinander geht.</li></ul>'+figs(fig({pts:[{p:[1,1,0],l:'A'},{p:[3,4,2],l:'B'}],segs:[{a:[1,1,0],b:[3,1,0],c:FAX[0],dash:1,w:2,l:'2',lo:[0,12]},{a:[3,1,0],b:[3,4,0],c:FAX[1],dash:1,w:2,l:'3',lo:[9,8]},{a:[3,4,0],b:[3,4,2],c:FAX[2],dash:1,w:2,l:'2',lo:[10,0]},{a:[1,1,0],b:[3,4,2],arrow:1,c:'#7048e8',l:'v',vec:1,lo:[-10,0]}]},'Im Raum: v⃗ = '+vc([2,3,2])+' (2 Schritte in x₁, 3 in x₂, 2 in x₃).'),fig({dim:2,ext:[6,4],segs:[{a:[1,1],b:[4,3],arrow:1,c:'#7048e8',l:'v',vec:1,lo:[-8,-4]},{a:[1,1],b:[4,1],dash:1,c:FAX[0],l:'3',lo:[0,12]},{a:[4,1],b:[4,3],dash:1,c:FAX[1],l:'2',lo:[9,3]}]},'In der Ebene: v⃗ = '+vc([3,2])+' (3 Schritte nach rechts, 2 nach oben).'))},
+
+{id:9,world:'Flugbefehle',title:'Basisstation',sub:'Der Ortsvektor eines Punkts',
+ story:'<p>Die Basisstation steht im Ursprung O. Der Flugbefehl, der von O zu einer Drohne P führt, hat einen besonderen Namen. Finde heraus, wie er mit den Koordinaten von P zusammenhängt.</p>',
+ tasks:[
+  {t:'enter',text:'Lies aus dem Bild ab: erst den Befehl von O nach P als Spaltenvektor, dann die Koordinaten von P.',scene:scA([0,0,0],[3,4,2],{nb:'P',l:'OP',path:true}),fields:[{l:'Befehl 1',a:3},{l:'Befehl 2',a:4},{l:'Befehl 3',a:2},{l:'P x₁',a:3},{l:'P x₂',a:4},{l:'P x₃',a:2}],wrong:'Zähle die Schritte von O bis P entlang der drei Achsen.'},
+  {t:'choice',text:'Vergleiche den Befehl von O nach P mit den Koordinaten von P. Was fällt auf?',opts:['Es sind dieselben drei Zahlen.','Der Befehl hat umgekehrte Vorzeichen.','Der Befehl ist doppelt so groß.','Es gibt keinen Zusammenhang.'],a:0,why:'Genau. Der Pfeil von O nach P heißt Ortsvektor von P. Seine Zahlen sind die Koordinaten von P.'},
+  {t:'plot',text:'Ein Punkt Q hat den Ortsvektor '+vc([2,-1,3])+'. Zeichne den Punkt Q.',pts:[{n:'Q',p:[2,-1,3],txt:'Klicke auf den Punkt <b>Q</b>.'}]},
+  {t:'enter',text:'Die Drohne steht bei R(−2 | 3 | 1). Gib den Ortsvektor von R an.',scene:scA([0,0,0],[-2,3,1],{nb:'R',path:false}),fields:F3(['v₁','v₂','v₃'],[-2,3,1])},
+  {t:'enter',text:'Der Ortsvektor von S ist '+vc([0,5,-2])+'. Gib die Koordinaten von S an.',fields:F3(['x₁','x₂','x₃'],[0,5,-2]),why:'Ortsvektor und Punkt haben dieselben Zahlen. Beim Punkt schreibt man sie nebeneinander, beim Vektor untereinander.'}],
+ merk:'<ul><li>Der Ortsvektor p⃗ = OP⃗ eines Punkts P ist der Pfeil von O nach P: p⃗ = '+vc(['x₁','x₂','x₃'])+'. Die Zahlen sind die Koordinaten von P.</li><li>Er legt die Lage von P eindeutig fest.</li><li>Schreibweise: OP⃗ oder p⃗ (Pfeil über dem Buchstaben).</li></ul>'+figs(fig({pts:[{p:[3,4,2],l:'P'}],segs:[...stepPath([3,4,2]).map(s=>({...s,faint:1})),{a:[0,0,0],b:[3,4,2],arrow:1,c:'#7048e8',l:'p',vec:1,lo:[-10,-2]}]},'Der Ortsvektor p⃗ = OP⃗ zeigt vom Ursprung zum Punkt P. Seine Zahlen sind die Koordinaten von P.'))},
+
+{id:10,world:'Flugbefehle',title:'Von A nach B',sub:'Vektor zwischen zwei Punkten',
+ story:'<p>Zwei Drohnen A und B stehen im Raum. Die Firma will den Flugbefehl wissen, der von A nach B führt. Das ist kein Ortsvektor, denn der Anfang liegt nicht im Ursprung.</p>',
+ tasks:[
+  {t:'enter',text:'A(1 | 2 | 0), B(4 | 6 | 3). Gib den Vektor AB⃗ als Spaltenvektor an.',scene:scA([1,2,0],[4,6,3],{na:'A',nb:'B',l:'AB',q:false}),fields:F3(['v₁','v₂','v₃'],[3,4,3]),wrong:'Wie viele Schritte pro Koordinate liegen zwischen A und B?',tips:['Von A nach B: Wie ändert sich x₁? Wie ändern sich x₂ und x₃?']},
+  {t:'enter',text:'A(3 | −1 | 2), B(1 | 4 | −2). Gib AB⃗ an.',fields:F3(['v₁','v₂','v₃'],[-2,5,-4]),wrong:'Rechne pro Koordinate: Ziel minus Start.'},
+  {t:'choice',text:'Wie berechnet man AB⃗ aus den Ortsvektoren a⃗ und b⃗?',opts:['AB⃗ = a⃗ + b⃗','AB⃗ = b⃗ − a⃗','AB⃗ = a⃗ − b⃗','AB⃗ = a⃗ · b⃗'],a:1,why:'Ziel minus Start: AB⃗ = b⃗ − a⃗. Probe: von O nach A und dann AB⃗ ergibt den Weg nach B.'},
+  {t:'enter',text:'Und in Gegenrichtung? Für A(1 | 2 | 0) und B(4 | 6 | 3): Gib BA⃗ an.',fields:F3(['v₁','v₂','v₃'],[-3,-4,-3]),why:'BA⃗ hat die entgegengesetzten Vorzeichen von AB⃗. Länge und Richtung bleiben gleich, die Orientierung dreht sich um.'}],
+ merk:'<ul><li>Der Vektor von A nach B ist AB⃗ = b⃗ − a⃗: Koordinaten von B minus Koordinaten von A. Merke: Ziel minus Start, also Spitze minus Fuß des Pfeils.</li><li>BA⃗ hat die entgegengesetzten Vorzeichen: BA⃗ = −AB⃗.</li></ul>'},
+
+{id:11,world:'Reichweite',title:'Entfernung am Boden',sub:'Betrag eines Vektors in der Ebene',
+ story:'<p>Die Funkverbindung der Drohne reicht 50 m weit. Eine Längeneinheit entspricht 10 m. Für den Einsatzplan brauchst du die Länge der Strecke von der Basis zur Drohne. Beginne mit einer Drohne am Boden.</p>',
+ tasks:[
+  {t:'enter',text:'Die Drohne steht bei P(3 | 4 | 0). Wie lang ist die Strecke OP in LE?',scene:scA([0,0,0],[3,4,0],{nb:'P',path:true,l:'OP'}),fields:[{l:'|OP⃗|',a:5}],wrong:'Die Strecke OP ist die Hypotenuse eines rechtwinkligen Dreiecks.',tips:['Zeichne das Dreieck O, (3 | 0 | 0), P. Wo ist der rechte Winkel?','Satz des Pythagoras: Hypotenuse² = Kathete² + Kathete².']},
+  {t:'enter',text:'Jetzt P(2 | 5 | 0). Gib |OP⃗| exakt (mit Wurzel) oder auf zwei Nachkommastellen an.',scene:scA([0,0,0],[2,5,0],{nb:'P',path:false,l:'OP'}),fields:[{l:'|OP⃗|',a:Math.sqrt(29)}],note:'Eingabe mit Wurzel (z. B. √7 oder sqrt(7)) oder als Dezimalzahl mit zwei Nachkommastellen.',tips:['Pythagoras: 2² + 5² = ?']},
+  {t:'enter',text:'Zwei Drohnen stehen am Boden: A(1 | 2 | 0) und B(4 | 6 | 0). Wie weit sind sie voneinander entfernt? Gib den Abstand |AB⃗| in LE an.',scene:scA([1,2,0],[4,6,0],{na:'A',nb:'B',l:'AB',path:true}),fields:[{l:'|AB⃗|',a:5}],wrong:'Der Abstand ist die Länge der Strecke AB. Bilde zuerst den Verbindungsvektor AB⃗ = b⃗ − a⃗.',tips:['Bilde den Verbindungsvektor AB⃗ = b⃗ − a⃗ (Koordinaten von B minus Koordinaten von A).','Berechne dann den Betrag von AB⃗ wie bisher mit Pythagoras.'],why:'Der Abstand zweier Punkte ist der Betrag des Verbindungsvektors: |AB⃗| = √((b₁ − a₁)² + (b₂ − a₂)²).'},
+  {t:'enter',text:'Jetzt mit negativen Koordinaten: A(−1 | 2 | 0) und B(2 | −3 | 0). Gib den Abstand |AB⃗| exakt (mit Wurzel) oder auf zwei Nachkommastellen an.',scene:scA([-1,2,0],[2,-3,0],{na:'A',nb:'B',l:'AB',path:true}),fields:[{l:'|AB⃗|',a:Math.sqrt(34)}],note:'Exakt (mit Wurzel) oder auf zwei Nachkommastellen.',wrong:'Achte beim Subtrahieren auf negative Zahlen: Ziel minus Start, Koordinate für Koordinate.',tips:['AB⃗ = b⃗ − a⃗. Subtrahiere jede Koordinate einzeln.']},
+  {t:'enter',text:'Eine Drohne fliegt senkrecht zur Wand: Q(0 | 6 | 8). Wie lang ist OQ?',scene:scA([0,0,0],[0,6,8],{nb:'Q',path:false,l:'OQ'}),fields:[{l:'|OQ⃗|',a:10}],tips:['Q liegt in der x₂x₃-Ebene. Das Dreieck O, (0 | 6 | 0), Q ist rechtwinklig.']},
+  {t:'choice',text:'Wie berechnet man die Länge von v⃗ = '+vc(['a','b','0'])+' allgemein?',opts:['a + b','√(a² + b²)','a · b','(a + b)²'],a:1,why:'Pythagoras: |v⃗| = √(a² + b²).'}],
+ merk:'<ul><li>Die Länge eines Pfeils (des Repräsentanten) heißt Betrag des Vektors, geschrieben |v⃗|.</li><li>In einer Koordinatenebene: |(a | b | 0)| = √(a² + b²) nach dem Satz des Pythagoras.</li><li>Abstand zweier Punkte A und B: Das ist die Länge der Strecke AB, also der Betrag des Verbindungsvektors AB⃗ = b⃗ − a⃗. In der Ebene: d(A, B) = |AB⃗| = √((b₁ − a₁)² + (b₂ − a₂)²).</li></ul>'+figs(fig({dim:2,ext:[5,5],segs:[{a:[0,0],b:[3,4],arrow:1,c:'#7048e8',l:'v',vec:1,lo:[-9,-2]},{a:[0,0],b:[3,0],dash:1,c:FAX[0],l:'a',lo:[0,12]},{a:[3,0],b:[3,4],dash:1,c:FAX[1],l:'b',lo:[8,3]}]},'|v⃗| = √(a² + b²) (Satz des Pythagoras).'),fig({dim:2,ext:[6,7],pts:[{p:[1,2],l:'A'},{p:[4,6],l:'B'}],segs:[{a:[1,2],b:[4,6],arrow:1,c:'#7048e8',l:'AB',vec:1,lo:[-12,-2]},{a:[1,2],b:[4,2],dash:1,c:FAX[0],l:'b₁ − a₁',lo:[0,12]},{a:[4,2],b:[4,6],dash:1,c:FAX[1],l:'b₂ − a₂',lo:[26,3]}]},'Abstand von A und B: |AB⃗| = √((b₁ − a₁)² + (b₂ − a₂)²).'))},
+
+{id:12,world:'Reichweite',title:'Raumdiagonale',sub:'Betrag im Raum',
+ story:'<p>Jetzt fliegt die Drohne in der Höhe. Die Strecke von der Basis ist dann die Diagonale eines Quaders. Löse das in zwei Pythagoras-Schritten und finde dann die allgemeine Regel.</p>',
+ tasks:[
+  {t:'enter',text:'Die Drohne steht bei P(2 | 3 | 6). Berechne zuerst die Länge d der Bodenstrecke OB mit B(2 | 3 | 0), dann |OP⃗|.',scene:scA([0,0,0],[2,3,6],{nb:'P',path:false,l:'OP',ex:[{p:[2,3,0],l:'B',c:'#0b7285'}],segs:[{a:[0,0,0],b:[2,3,0],dash:true,c:'#0b7285'},{a:[2,3,0],b:[2,3,6],dash:true,c:'#0b7285'}]}),fields:[{l:'d = |OB⃗|',a:Math.sqrt(13)},{l:'|OP⃗|',a:7}],note:'Exakt (mit Wurzel) oder auf zwei Nachkommastellen.',wrong:'Erst das Dreieck am Boden, dann das senkrechte Dreieck O, B, P.',tips:['d² = 2² + 3²','|OP⃗|² = d² + 6²']},
+  {t:'enter',text:'v⃗ = '+vc([4,4,2])+' führt von O nach P. Berechne zuerst die Länge d der Bodenstrecke OB mit B(4 | 4 | 0), dann |v⃗|.',scene:scA([0,0,0],[4,4,2],{nb:'P',path:false,l:'v',ex:[{p:[4,4,0],l:'B',c:'#0b7285'}],segs:[{a:[0,0,0],b:[4,4,0],dash:true,c:'#0b7285'}]}),fields:[{l:'d',a:Math.sqrt(32)},{l:'|v⃗|',a:6}],note:'Exakt (mit Wurzel) oder auf zwei Nachkommastellen.',tips:['d² = 4² + 4² = 32, dann |v⃗|² = 32 + 2²']},
+  {t:'enter',text:'Ohne Zwischenschritt: v⃗ = '+vc([1,2,2])+'. Wie groß ist |v⃗|?',fields:[{l:'|v⃗|',a:3}],tips:['Die Summe der Quadrate aller drei Zahlen, daraus die Wurzel.']},
+  {t:'choice',text:'Welche Formel gilt für den Betrag von v⃗ = '+vc(['v₁','v₂','v₃'])+'?',opts:['|v⃗| = v₁ + v₂ + v₃','|v⃗| = √(v₁² + v₂² + v₃²)','|v⃗| = √(v₁ + v₂ + v₃)','|v⃗| = v₁² + v₂² + v₃²'],a:1,why:'Zweimal Pythagoras ergibt: |v⃗| = √(v₁² + v₂² + v₃²).'},
+  {t:'enter',text:'Welchen Betrag hat der Gegenvektor −v⃗ zu v⃗ = '+vc([1,2,2])+'?',fields:[{l:'|−v⃗|',a:3}],why:'Die Vorzeichen fallen beim Quadrieren weg. |−v⃗| = |v⃗|.'}],
+ merk:'<ul><li>Betrag im Raum: |v⃗| = √(v₁² + v₂² + v₃²). Das ist die Länge der Raumdiagonale des Quaders mit den Kantenlängen |v₁|, |v₂|, |v₃|.</li><li>Ein Vektor und sein Gegenvektor haben denselben Betrag.</li><li>Abstand zweier Punkte A und B im Raum: d(A, B) = |AB⃗| = √((b₁ − a₁)² + (b₂ − a₂)² + (b₃ − a₃)²).</li></ul>'+figs(fig({ext:[3,4,5],pts:[{p:[2,3,4],l:'P'},{p:[2,3,0],l:'B',c:'#12b886',pos:[8,10]}],segs:[...cuboid([2,3,4]),{a:[0,0,0],b:[2,3,0],dash:1,c:'#12b886',l:'d',w:1.8,lo:[8,10]},{a:[0,0,0],b:[2,3,4],arrow:1,c:'#7048e8',l:'v',vec:1,lo:[-10,0]}]},'Zweimal Pythagoras: d² = v₁² + v₂² und |v⃗|² = d² + v₃².'))},
+
+{id:13,world:'Reichweite',title:'Reichweite und Kanten',sub:'Entfernungen und Kantenlängen berechnen',
+ story:'<p>1 LE entspricht 10 m, die Funkreichweite beträgt 50 m. Prüfe, ob eine Drohne noch im Empfangsbereich ist, und berechne die Kantenlängen eines Dreiecks, das abgeflogen wird.</p>',
+ tasks:[
+  {t:'enter',text:'Die Drohne steht bei P(3 | 4 | 2). Berechne die Entfernung zur Basis in LE und in Metern.',scene:scA([0,0,0],[3,4,2],{nb:'P',path:false,l:'OP'}),fields:[{l:'in LE',a:Math.sqrt(29)},{l:'in m',a:Math.sqrt(29)*10,tol:0.11}],note:'Eingabe exakt (mit Wurzel) oder gerundet auf 2 Nachkommastellen (Meter: 1 Stelle).',tips:['|OP⃗| = √(3² + 4² + 2²)']},
+  {t:'choice',text:'Die Funkreichweite beträgt 50 m. Ist die Drohne bei P im Empfangsbereich?',opts:['Ja, sie ist weniger als 50 m entfernt.','Nein, sie ist etwa 54 m entfernt.','Das lässt sich ohne Höhenangabe nicht sagen.'],a:1,why:'Etwa 53,9 m, also knapp außerhalb.'},
+  {t:'enter',text:'Ein Dreieck ABC mit A(1 | 1 | 1), B(3 | 3 | 2), C(1 | 5 | 1) wird abgeflogen. Berechne die Kantenlängen in LE.',scene:scPoly([[1,1,1],[3,3,2],[1,5,1]],['A','B','C']),fields:[{l:'|AB⃗|',a:3},{l:'|BC⃗|',a:3},{l:'|CA⃗|',a:4}],tips:['AB⃗ = b⃗ − a⃗ = (2 | 2 | 1). Dann den Betrag bilden.','BC⃗ = c⃗ − b⃗, CA⃗ = a⃗ − c⃗.']},
+  {t:'choice',text:'Was für ein Dreieck ist ABC?',opts:['Gleichseitig','Gleichschenklig mit |AB⃗| = |BC⃗|','Ungleichseitig','Nicht entscheidbar'],a:1,why:'Zwei Seiten sind gleich lang (3 LE), die dritte hat 4 LE.'},
+  {t:'enter',text:'Wie lang ist die Flugstrecke A → B → C → A in Metern?',fields:[{l:'Strecke in m',a:100}],why:'(3 + 3 + 4) LE = 10 LE = 100 m.'}],
+ merk:'<ul><li>Kantenlänge einer Strecke AB: Erst AB⃗ = b⃗ − a⃗ berechnen, dann den Betrag |AB⃗| bilden.</li><li>Maßstab beachten: Hier gilt 1 LE = 10 m.</li></ul>'+figs(fig({ext:[4,5,3],pts:[{p:[3,1,0],l:'A'},{p:[1,3,3],l:'B'},{p:[2,5,0],l:'C'}],polys:[{pts:[[3,1,0],[1,3,3],[2,5,0]],c:'#e64980'}]},'Kantenlängen: für jede Seite zuerst AB⃗ = b⃗ − a⃗ bilden, dann den Betrag berechnen.'))},
+
+{id:14,world:'Reichweite',title:'Windrad-Inspektion',sub:'Abschlussauftrag mit allem, was du kannst',
+ story:'<p>Großauftrag: Die Drohne inspiziert ein Windrad. Sie startet in O, fliegt zu A, dann zu B und landet auf dem Boden bei C. Der Akku reicht für 150 m, 1 LE entspricht 10 m. Plane die Route und prüfe sie.</p>',
+ tasks:[
+  {t:'plot',open:true,text:'Zeichne die Routenpunkte A(2 | 4 | 4), B(4 | 2 | 5) und C(4 | 2 | 0).',pts:[{n:'A',p:[2,4,4]},{n:'B',p:[4,2,5]},{n:'C',p:[4,2,0]}]},
+  {t:'enter',text:'Erster Streckenabschnitt O → A. Gib den Ortsvektor von A an und seinen Betrag.',scene:scA([0,0,0],[2,4,4],{nb:'A',path:false}),fields:[{l:'a₁',a:2},{l:'a₂',a:4},{l:'a₃',a:4},{l:'|OA⃗| in LE',a:6}]},
+  {t:'enter',text:'Zweiter Abschnitt A → B. Gib AB⃗ an und |AB⃗|.',scene:scA([2,4,4],[4,2,5],{na:'A',nb:'B',q:false}),fields:[{l:'v₁',a:2},{l:'v₂',a:-2},{l:'v₃',a:1},{l:'|AB⃗| in LE',a:3}],tips:['AB⃗ = b⃗ − a⃗']},
+  {t:'enter',text:'Dritter Abschnitt B → C. Gib BC⃗ an und |BC⃗|.',fields:[{l:'v₁',a:0},{l:'v₂',a:0},{l:'v₃',a:-5},{l:'|BC⃗| in LE',a:5}]},
+  {t:'enter',text:'Wie lang ist die gesamte Route O → A → B → C in LE und in Metern?',fields:[{l:'in LE',a:14},{l:'in m',a:140}]},
+  {t:'enter',text:'Nach der Landung bei C soll die Drohne auf direktem Weg zur Basis O zurück. Berechne |CO⃗| in Metern.',scene:scA([4,2,0],[0,0,0],{na:'C',q:false}),fields:[{l:'|CO⃗| in m',a:Math.sqrt(20)*10,tol:0.11}],note:'Auf eine Nachkommastelle runden.',tips:['CO⃗ = o⃗ − c⃗ = (−4 | −2 | 0)']},
+  {t:'choice',text:'Reicht der Akku (150 m) für die Route und den direkten Rückflug?',opts:['Ja, 140 m reichen.','Nein, insgesamt sind es etwa 185 m.','Ja, denn der Rückflug ist kürzer als die Route.'],a:1,why:'140 m + 44,7 m ≈ 185 m. Der Akku reicht nicht. Die Route muss gekürzt oder ein Ersatzakku mitgenommen werden.'}],
+ merk:'<ul><li>Schritte bei Aufgaben im Raum: Punkte zeichnen, Verbindungsvektor AB⃗ = b⃗ − a⃗ bilden, Betrag |v⃗| = √(v₁² + v₂² + v₃²) berechnen, Ergebnis im Sachkontext deuten.</li></ul>'}
+];
+/* ================= Zeitplan, Zusatz-Level, Checkpoints, Abgabe ================= */
+/* min = geschätzte Minuten (nur Pflichtaufgaben), opt = Zusatzaufgaben (dürfen übersprungen werden), bonus = Zusatz-Level */
+const META={1:{min:5,opt:[2]},2:{min:5,opt:[1]},3:{min:6,opt:[1]},4:{min:7,opt:[2,3]},5:{min:10},6:{min:8,opt:[3]},7:{min:4,opt:[1,3]},8:{min:5,opt:[1,3,4]},
+ 9:{min:8,opt:[3]},10:{min:6,opt:[1]},11:{min:6,opt:[3,4,5]},12:{min:7,opt:[1,4]},13:{min:12,bonus:true},14:{min:19,bonus:true}};
+LEVELS.forEach(l=>{const m=META[l.id];l.min=m.min;l.bonus=!!m.bonus;(m.opt||[]).forEach(i=>{if(l.tasks[i])l.tasks[i].opt=true;});});
+const CORE_MIN=LEVELS.filter(l=>!l.bonus).reduce((a,l)=>a+l.min,0);
+const SUBMIT_MIN=5,DRAW_MIN=7;
+{const MAXXP=LEVELS.reduce((a,l)=>a+levelXP(l,3),0);RANKS=[[0,'Flugschüler']];
+ [['Kadett',.08],['Pilot',.22],['Senior-Pilot',.4],['Kapitän',.62],['Drohnen-Ass',.85]].forEach(([n,f])=>RANKS.push([Math.round(MAXXP*f/50)*50,n]));}
+
+const DRAWINGS=[
+ {id:'pyr',pflicht:true,title:'Spitzdach auf dem Gelände',
+  text:'Auf dem Gelände entsteht ein dreieckiges Spitzdach. Zeichne auf <b>Karopapier (Block, Kästchen 5 mm)</b> ein 3D-Koordinatensystem im Schrägbild und trage diese Punkte ein: <b>O(0 | 0 | 0), A(4 | 0 | 0), B(0 | 5 | 0)</b> und die Spitze <b>S(0 | 0 | 3)</b>. Verbinde die vier Punkte zur Pyramide (alle sechs Kanten).',
+  list:['Achsen mit x₁, x₂, x₃ beschriftet und mit Einheiten-Strichen','x₁-Achse unter 45°, 1 LE = 1 Kästchen-Diagonale','x₂ und x₃: 1 LE = 2 Kästchen','Alle vier Punkte beschriftet (O, A, B, S)','Alle sechs Kanten gezeichnet','Name und Datum auf dem Blatt'],
+  scene(){const P={O:[0,0,0],A:[4,0,0],B:[0,5,0],S:[0,0,3]},sg=(a,b)=>({a:P[a],b:P[b],c:'#c2255c',w:2.5});
+   return {dim:3,ext:[5,6,4],neg:[1,1,1],pts:Object.keys(P).map(k=>({p:P[k],l:k,c:'#c2255c'})),
+    segs:[sg('O','A'),sg('O','B'),sg('O','S'),sg('A','B'),sg('A','S'),sg('B','S')]};},
+  hint:'Die Kanten OA, OB und OS liegen auf den Achsen.'},
+ {id:'route',pflicht:false,title:'Route der Windrad-Inspektion',
+  text:'Zeichne die Route O → A → B → C aus Level 14 mit <b>A(2 | 4 | 4), B(4 | 2 | 5), C(4 | 2 | 0)</b> als Pfeile in ein Schrägbild auf Karopapier. Schreibe neben jeden Pfeil den Vektor als Spaltenvektor und seinen Betrag.',
+  list:['Achsen beschriftet, Einheiten wie im Schrägbild üblich','Punkte O, A, B, C eingezeichnet und beschriftet','Pfeile OA, AB, BC mit Spitze gezeichnet','Spaltenvektoren und Beträge notiert','Name und Datum auf dem Blatt'],
+  scene(){const O=[0,0,0],A=[2,4,4],B=[4,2,5],C=[4,2,0];return {dim:3,ext:[5,5,6],neg:[0,0,0],pts:[{p:O,l:'O'},{p:A,l:'A',c:'#c2255c'},{p:B,l:'B',c:'#c2255c'},{p:C,l:'C',c:'#c2255c'}],
+    arrows:[{a:O,b:A,c:'#8a3ffc',l:'OA'},{a:A,b:B,c:'#8a3ffc',l:'AB'},{a:B,b:C,c:'#8a3ffc',l:'BC'}]};},
+  hint:'Zur Kontrolle: |OA⃗| = 6, |AB⃗| = 3, |BC⃗| = 5.'}];
+const CPS=[
+ {id:2,after:[6],title:'Checkpoint 1',sub:'Punkte, Lage, Polygone und Symmetrie (Level 1 bis 6) mit Zeichenauftrag',draw:'pyr'},
+ {id:3,after:[10],title:'Checkpoint 2',sub:'Vektoren (Level 7 bis 10)'},
+ {id:4,after:[12,14],title:'Abschluss-Check',sub:'Gesamtergebnis',final:true,draw:'route'}];
+const cpAfter=id=>CPS.find(c=>c.after.includes(id));
+
+function saveTxt(text,name){
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();a.remove();return true;}catch(e){return false;}
+}
+function copyTo(ta,msgEl){
+  const done=()=>{msgEl.textContent='Kopiert.';};
+  const fb=()=>{ta.select();try{document.execCommand('copy');done();}catch(e){msgEl.textContent='Bitte den Text markieren und selbst kopieren.';}};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(ta.value).then(done,fb);else fb();
+}
+function reportText(cp){
+  const d=new Date().toLocaleDateString('de-DE'),ri=rankInfo();
+  let t=`Drohnen-Pilot Flugbuch${cp?' · '+cp.title+' ('+cp.sub+')':''}\nName: ${S.name||'(nicht angegeben)'}\nDatum: ${d}\n\n`;
+  LEVELS.forEach(l=>{if(S.stars[l.id]){const sk=(S.skips[l.id]||[]);
+    t+=`Level ${l.id}${l.bonus?' (Zusatz)':''} ${l.title}: ${'★'.repeat(S.stars[l.id])}${'☆'.repeat(3-S.stars[l.id])}, Fehlversuche: ${S.errs[l.id]??0}, Zeit: ${Math.max(1,Math.round((S.times[l.id]||0)/60))} min${sk.length?', übersprungen: Aufgabe '+sk.join(', '):''}\n`;
+    (S.wrongs[l.id]||[]).forEach(w=>t+='   - '+w+'\n');}});
+  t+=`\nRang: ${ri.name} · ${ri.xp} Punkte · ${totalStars()} Sterne\nFortschritts-Code: ${encodeProgress()}\n`;
+  if(cp&&cp.draw){const dr=DRAWINGS.find(x=>x.id===cp.draw);t+=`\nZeichenauftrag „${dr.title}“: Zeichnung der Lehrkraft zeigen${dr.pflicht?' (Pflicht)':' (Zusatz)'}.\n`;}
+  if(S.note&&S.note.trim())t+=`\nAnmerkung:\n${S.note.trim()}\n`;
+  return t;
+}
+function showSubmit(cp,onDone){
+  clickH=null;scene=null;S.mode='flat';cv=null;
+  const dr=cp.draw?DRAWINGS.find(x=>x.id===cp.draw):null,ri=rankInfo();
+  const rows=LEVELS.filter(l=>S.stars[l.id]).map(l=>{const sk=(S.skips[l.id]||[]);
+    return `<tr><td>Level ${l.id}${l.bonus?' (Zusatz)':''}: ${esc(l.title)}</td><td>${'★'.repeat(S.stars[l.id])}${'☆'.repeat(3-S.stars[l.id])}</td><td>${S.errs[l.id]??0}</td><td>${Math.max(1,Math.round((S.times[l.id]||0)/60))} min</td><td>${sk.length?'Aufgabe '+sk.join(', '):''}</td></tr>`;}).join('');
+  app.innerHTML=`<div class="modal"><h2>${esc(cp.title)}: Melde dich bei deiner Lehrkraft</h2><p class="muted">${esc(cp.sub)}</p>
+  <div class="box"><b>So geht es weiter</b><ol class="steps"><li>Rufe deine Lehrkraft, oder gehe kurz zu ihr. Zeige ihr diesen Bildschirm${dr?' und deine Zeichnung auf dem Block':''}.</li><li>Die Lehrkraft schaut sich dein Flugbuch an.</li><li>Danach klickst du auf „Weiter“.</li></ol></div>
+  <label class="fld">Dein Name<input id="nm" style="width:260px" value="${esc(S.name)}"></label>
+  <div class="box"><b>Dein Flugbuch</b><div class="tblwrap"><table class="logtbl"><thead><tr><th>Level</th><th>Sterne</th><th>Fehlversuche</th><th>Zeit</th><th>Übersprungen</th></tr></thead><tbody>${rows}</tbody></table></div>
+   <p class="muted small" style="margin:8px 0 0">Rang: <b>${esc(ri.name)}</b> · ${ri.xp} Punkte · ${totalStars()} Sterne · Code: <span class="code small">${encodeProgress()}</span></p></div>
+  ${dr?`<div class="box drawbox"><h3>Zeichenauftrag ${dr.pflicht?'(Pflicht)':'(Zusatz)'}: ${esc(dr.title)}</h3><p>${dr.text}</p>
+   <ul class="check">${dr.list.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
+   <p class="muted small">Zeige der Lehrkraft dein ganzes Blatt. Dein Name steht auf dem Blatt.</p>
+   <label class="chk"><input type="checkbox" id="dn"> Meine Zeichnung ist fertig.</label>
+   <div id="ctrl" hidden><p class="muted">Vergleiche mit dem Kontrollbild. Korrigiere Fehler mit einer anderen Farbe. ${esc(dr.hint)}</p>
+   <div class="stage"><div class="tools" id="tools"><button id="m1" class="on">Schrägbild</button><button id="m2">3D drehen</button><button id="rs" disabled>↺ Reset</button><span class="muted small" id="tmsg"></span></div><canvas id="cv"></canvas></div></div></div>`:''}
+  <div class="box cpbox">
+   <div class="row" style="margin-top:10px"><button class="btn" id="go">Weiter</button><button class="btn ghost" id="mn">Zur Zentrale</button></div></div></div>`;
+  $('#nm').oninput=()=>{S.name=$('#nm').value;};
+  if(dr)$('#dn').onchange=e=>{$('#ctrl').hidden=!e.target.checked;if(e.target.checked&&!$('#cv')._ok){cv=$('#cv');cv._ok=true;scene=dr.scene();attach3d(cv,redraw);
+    $('#m1').onclick=()=>setMode('flat');$('#m2').onclick=()=>setMode('3d');$('#rs').onclick=()=>{Object.assign(ROT,ROT0);redraw();};}
+    if(e.target.checked){cv=$('#cv');scene=dr.scene();setMode('flat');}};
+  $('#go').onclick=()=>{S.cpDone[cp.id]=true;(onDone||showMenu)();};
+  $('#mn').onclick=showMenu;window.scrollTo(0,0);
+}
+
+function planBox(){return `<section class="box plan"><p class="muted small" style="margin:0 0 8px">Zusatzaufgaben darfst du überspringen. Die Zusatz-Level (13, 14) sind für Schnelle.</p>
+ <div class="cplist">${CPS.map(c=>`<div class="cpi ${S.cpDone[c.id]?'ok':''}"><b>${esc(c.title)}</b><span class="muted small">nach Level ${c.after[0]}${c.draw==='pyr'?' + Zeichnung':''}</span><button class="chip" data-cp="${c.id}">${S.cpDone[c.id]?'Erneut öffnen':'Checkpoint öffnen'}</button></div>`).join('')}</div></section>`;}
+
+/* ================= Wurzeln schön darstellen ================= */
+(function(){
+const SVG='<svg viewBox="0 0 10 24" preserveAspectRatio="none" aria-hidden="true"><path d="M0.4 14.5 L2.5 12.8 L5.3 22.2 L9.7 0.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>';
+function parse(s){
+  const f=document.createDocumentFragment();let pos=0;
+  while(pos<s.length){
+    const i=s.indexOf('√',pos);
+    if(i<0){f.appendChild(vparse(s.slice(pos)));break;}
+    let content=null,end=i+1;
+    if(s[i+1]==='('){let d=0,j=i+1;for(;j<s.length;j++){if(s[j]==='(')d++;else if(s[j]===')'){d--;if(d===0)break;}}
+      if(d===0&&j<s.length){content=s.slice(i+2,j);end=j+1;}}
+    else{const m=/^[0-9A-Za-z₀-₉²³ₐ-ₜ]+/.exec(s.slice(i+1));if(m){content=m[0];end=i+1+m[0].length;}}
+    if(content===null||!content.length){f.appendChild(vparse(s.slice(pos,i+1)));pos=i+1;continue;}
+    if(i>pos)f.appendChild(vparse(s.slice(pos,i)));
+    const rt=document.createElement('span');rt.className='rt';
+    const rs=document.createElement('span');rs.className='rs';rs.innerHTML=SVG+'<span class="sr">√</span>';
+    const rr=document.createElement('span');rr.className='rr';rr.appendChild(parse(content));
+    rt.appendChild(rs);rt.appendChild(rr);f.appendChild(rt);pos=end;
+  }
+  return f;}
+const VSVG='<svg viewBox="0 0 10 4" preserveAspectRatio="none" aria-hidden="true"><path d="M0 2 H9.2 M7.3 0.5 L9.4 2 L7.3 3.5" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>';
+const VRE=/([A-Za-z\u03b1-\u03c9]{1,2})\u20D7/;
+function vparse(s){const f=document.createDocumentFragment();let rest=s,m;
+  while((m=VRE.exec(rest))){if(m.index>0)f.appendChild(document.createTextNode(rest.slice(0,m.index)));
+    const sp=document.createElement('span');sp.className='va';sp.appendChild(document.createTextNode(m[1]));sp.insertAdjacentHTML('beforeend',VSVG);f.appendChild(sp);rest=rest.slice(m.index+m[0].length);}
+  if(rest.length)f.appendChild(document.createTextNode(rest));return f;}
+function radify(root){
+  if(!root)return;
+  const base=root.nodeType===3?root.parentNode:root;if(!base||!base.closest)return;
+  if(base.closest('script,style,textarea,input,.rt,.va'))return;
+  const list=[];
+  if(root.nodeType===3){if(/[√\u20D7]/.test(root.nodeValue))list.push(root);}
+  else{const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(/[√\u20D7]/.test(n.nodeValue)&&!n.parentElement.closest('script,style,textarea,input,.rt,.va'))list.push(n);}}
+  list.forEach(n=>{if(n.parentNode)n.parentNode.replaceChild(parse(n.nodeValue),n);});
+}
+window.radify=radify;
+const obs=new MutationObserver(ms=>{obs.disconnect();
+  try{ms.forEach(m=>{if(m.type==='characterData')radify(m.target);else m.addedNodes.forEach(n=>radify(n));});}catch(e){}
+  obs.observe(document.body,{childList:true,subtree:true,characterData:true});});
+radify(document.body);
+obs.observe(document.body,{childList:true,subtree:true,characterData:true});
+})();
+$('#bBadge').onclick=showBadges;$('#bSnd').onclick=e=>{S.sound=!S.sound;e.target.textContent=S.sound?'Ton an':'Ton aus';e.target.setAttribute('aria-pressed',S.sound);if(S.sound)sfx('ok');};
+updPilot();showMenu();
+</script>
+</body></html>
+
+</body></html>
